@@ -171,3 +171,20 @@ test("organiser manages a confirmed team", () => {
   assert.ok(s.adminDeleteEntry(r.id).ok);
   assert.strictEqual(s.stats().confirmed, 0);
 });
+
+test("a contest list has only the chosen columns and the chosen payments", () => {
+  const { s, ids } = setup(3);
+  const team = s.registerTeam(ids[0], "team", { teamName: "=Beta", memberIds: [ids[1]], payment: pay("TRX000001") });
+  assert.ok(team.ok);
+  const entry = s.state.regs[0];
+  s.respondInvite(ids[1], entry.id, true);
+  const picked = ["id", "name", "team", "role"];
+  assert.strictEqual(s.exportList("team", "confirmed", picked).length, 1);
+  const rows = s.exportList("team", "expected", picked);
+  assert.deepStrictEqual(rows[0], ["ID", "Name", "Team", "Leader or member"]);
+  assert.deepStrictEqual(rows.slice(1), [[ids[0], "Person A", "=Beta", "Leader"], [ids[1], "Person B", "=Beta", "Member"]]);
+  assert.ok(s.toCsv(rows).includes(`"'=Beta"`));
+  s.setPaymentStatus(entry.id, "verified");
+  assert.strictEqual(s.exportList("", "confirmed", ["id"]).length, 3);
+  assert.strictEqual(s.exportList("", "all", ["id"]).length, 4);   // the third person joined nothing
+});

@@ -1,4 +1,4 @@
-// Organiser numbers: unique headcount, sizes, money, likely duplicates, CSV.
+// Organiser numbers: unique headcount, sizes, money, likely duplicates, lists to download.
 (function (C) {
   "use strict";
   C.rules.reports = function (ctx) {
@@ -43,24 +43,94 @@
         .filter(function (g) { return g.length > 1; });
     };
 
-    api.csv = function () {
+    // Text for a spreadsheet file from rows of values.
+    api.toCsv = function (rows) {
       var cell = function (v) {
-        v = String(v);
+        v = String(v == null ? "" : v);
         if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;   // stop spreadsheet formula injection
         return '"' + v.replace(/"/g, '""') + '"';
       };
+      return rows.map(function (r) { return r.map(cell).join(","); }).join("\r\n");
+    };
+
+    // A person's entries in one of these payment states, as one line of text.
+    function contestsOf(u, statuses) {
+      return state.regs.filter(function (r) {
+        return statuses.indexOf(r.payment.status) >= 0 &&
+          r.members.some(function (m) { return m.userId === u.id && m.status === "accepted"; });
+      });
+    }
+    function contestNames(entries) {
+      return entries.map(function (r) {
+        return api.segment(r.segmentId).name + (r.teamName ? " / " + r.teamName : "") + " (" + r.payment.status + ")";
+      }).join("; ");
+    }
+
+    // The full file, with every person and every detail.
+    api.csv = function () {
       var rows = [["ID", "Name", "Email", "Phone", "University", "Student ID", "T-shirt", "Contests", "Contest details"]];
       state.users.forEach(function (u) {
-        var mine = state.regs.filter(function (r) {
-          return r.members.some(function (m) { return m.userId === u.id && m.status === "accepted"; });
-        });
-        var segs = mine.map(function (r) {
-          return api.segment(r.segmentId).name + (r.teamName ? " / " + r.teamName : "") + " (" + r.payment.status + ")";
-        }).join("; ");
-        rows.push([u.id, u.name, u.email, C.text.localPhone(u.phone), u.university, u.studentId, u.tshirt, segs,
-          mine.map(api.infoText).filter(Boolean).join("; ")]);
+        var mine = contestsOf(u, STATES.all);
+        rows.push([u.id, u.name, u.email, C.text.localPhone(u.phone), u.university, u.studentId, u.tshirt,
+          contestNames(mine), mine.map(api.infoText).filter(Boolean).join("; ")]);
       });
-      return rows.map(function (r) { return r.map(cell).join(","); }).join("\r\n");
+      return api.toCsv(rows);
+    };
+
+    // Lists for other organisers: one contest (or "" for everyone), which payments count, and chosen columns.
+    var STATES = { confirmed: ["verified"], expected: ["verified", "pending"], all: ["verified", "pending", "rejected"] };
+    var PAYMENT = { verified: "Confirmed", pending: "Being checked", rejected: "Rejected" };
+
+    // `on` marks the columns ticked to begin with. Phone and email start unticked: share them only if needed.
+    api.exportColumns = function (segId) {
+      var col = function (id, label, on) { return { id: id, label: label, on: !!on }; };
+      var cols = [col("id", "ID", true), col("name", "Name", true), col("university", "University", true),
+        col("studentId", "Student ID"), col("phone", "Phone"), col("email", "Email"), col("tshirt", "T-shirt")];
+      if (!segId) return cols.concat(col("contests", "Contests"));
+      var seg = api.segment(segId);
+      if (seg.type === "team") cols.push(col("team", "Team", true), col("role", "Leader or member", true));
+      (seg.fields || []).forEach(function (f) { cols.push(col("info_" + f.id, f.label, true)); });
+      return cols.concat(col("payment", "Payment status"));
+    };
+
+    // Returns rows. The first row is the headings, then one row per person.
+    api.exportList = function (segId, who, picked) {
+      var cols = api.exportColumns(segId).filter(function (c) { return picked.indexOf(c.id) >= 0; });
+      var statuses = STATES[who];
+      var person = function (id) {
+        var u = api.user(id);
+        return { id: u.id, name: u.name, university: u.university, studentId: u.studentId,
+                 phone: C.text.localPhone(u.phone), email: u.email, tshirt: u.tshirt };
+      };
+      var lines = [];
+      if (!segId) {
+        // "all" includes people who made a profile and joined nothing.
+        var ids = who === "all" ? state.users.map(function (u) { return u.id; }) : peopleWith(statuses);
+        var order = state.users.filter(function (u) { return ids.indexOf(u.id) >= 0; });
+        lines = order.map(function (u) {
+          var line = person(u.id);
+          line.contests = contestNames(contestsOf(u, statuses));
+          return line;
+        });
+      } else {
+        state.regs.filter(function (r) { return r.segmentId === segId && statuses.indexOf(r.payment.status) >= 0; })
+          .sort(function (a, b) { return String(a.teamName || "").localeCompare(String(b.teamName || "")); })
+          .forEach(function (r) {
+            r.members.filter(function (m) { return m.status === "accepted"; })
+              .sort(function (a, b) { return (b.userId === r.leaderId) - (a.userId === r.leaderId); })
+              .forEach(function (m) {
+                var line = person(m.userId);
+                line.team = r.teamName;
+                line.role = m.userId === r.leaderId ? "Leader" : "Member";
+                line.payment = PAYMENT[r.payment.status];
+                Object.keys(r.info || {}).forEach(function (k) { line["info_" + k] = r.info[k]; });
+                lines.push(line);
+              });
+          });
+      }
+      return [cols.map(function (c) { return c.label; })].concat(lines.map(function (line) {
+        return cols.map(function (c) { return line[c.id] || ""; });
+      }));
     };
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

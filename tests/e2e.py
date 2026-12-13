@@ -100,6 +100,12 @@ with sync_playwright() as p:
     with page.expect_download() as download:
         page.click("text=Download participants")
     check("CSV downloads", "CEL-0007" in Path(download.value.path()).read_text(encoding="utf-8-sig"))
+    page.select_option("#export-contest", "team")
+    page.check(".ticks input[value=phone]")
+    with page.expect_download() as download:
+        page.click("text=Download list")
+    lines = Path(download.value.path()).read_text(encoding="utf-8-sig").splitlines()
+    check("list has the chosen columns", '"Phone"' in lines[0] and '"Email"' not in lines[0] and len(lines) > 1)
     page.reload()
     page.click("#tab-organiser")
     check("data survives a reload", headline() == ["3", "4", "7"])

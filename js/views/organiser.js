@@ -85,12 +85,7 @@
   }
 
   function download(app) {
-    var a = C.ui.h("a", {
-      href: URL.createObjectURL(new Blob(["﻿" + app.store.csv()], { type: "text/csv;charset=utf-8" })),
-      download: "celenica-participants.csv"
-    });
-    a.click();
-    URL.revokeObjectURL(a.href);
+    C.views.downloadCsv(app, "celenica-participants.csv", function () { return app.store.csv(); });
   }
 
   function actions(app) {
@@ -114,6 +109,7 @@
       h("div", { class: "grid2" }, part("T-shirt", tshirts), part("segment totals", segments)),
       part("payments", payments),
       part("participants", participants),
+      part("list maker", C.views.exportList),
       part("duplicates", duplicates),
       app.live ? part("access list", C.views.staff) : null,
       part("data buttons", actions));

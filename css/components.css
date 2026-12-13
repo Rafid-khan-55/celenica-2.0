@@ -55,3 +55,8 @@ button.quiet.danger { border-color: var(--bad); color: var(--bad); }
 
 /* Payment checker list */
 li.payment { flex-wrap: wrap; }
+
+/* Column tick boxes for lists */
+.ticks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.ticks label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
+.ticks input { width: auto; margin: 0; }

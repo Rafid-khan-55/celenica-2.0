@@ -226,6 +226,15 @@ with sync_playwright() as p:
         page.click("text=Download participants")
     csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
     check("export has both people", "Arif Hasan" in csv and "Nadia Karim" in csv)
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("update app.profiles set name = 'Arif Changed' where name = 'Arif Hasan'")
+    with page.expect_download() as dl:
+        page.click("text=Download list")
+    csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
+    check("list is fetched fresh at download", "Arif Changed" in csv)
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("update app.profiles set name = 'Arif Hasan' where name = 'Arif Changed'")
+    page.wait_for_selector(".headline")
     page.locator("tr", has_text="TRX00000002").locator("text=Manage").click()
     page.fill("[name=teamName]", "Renamed")
     page.click("text=Save changes")
