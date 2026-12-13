@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celenica 2.0 registration (demo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<p class="demo-strip">Demo only. Data stays in this browser, sign-in is pretend, and no money should be sent.</p>
+<header class="top">
+  <div>
+    <h1>Celenica 2.0</h1>
+    <p id="dates"></p>
+  </div>
+  <nav aria-label="View">
+    <button id="tab-participant" type="button">Participant</button>
+    <button id="tab-organiser" type="button">Organiser</button>
+  </nav>
+</header>
+<main id="app"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
