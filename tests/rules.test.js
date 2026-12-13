@@ -1,15 +1,15 @@
 // Run from the demo folder with: node --test
 const test = require("node:test");
 const assert = require("node:assert");
-const CONFIG = require("../config.js");
-const { createStore, sampleState, normPhone } = require("../store.js");
+const { C, CONFIG } = require("./load.js");
 
 const person = (n, extra) => Object.assign({
   name: "Person " + "ABCDEFG"[n], email: `p${n}@example.com`, phone: `0171000000${n}`,
   university: "BUET", studentId: `21000${n}`, tshirt: "M" }, extra);
 const pay = (trx) => ({ method: "bKash", sender: "01710000000", trxId: trx });
-function setup(count) {
-  const s = createStore(CONFIG);
+const copy = () => structuredClone(CONFIG);
+function setup(count, config = CONFIG) {
+  const s = C.createStore(config);
   const ids = [];
   for (let i = 0; i < count; i++) ids.push(s.createProfile(person(i)).user.id);
   return { s, ids };
@@ -17,8 +17,8 @@ function setup(count) {
 
 test("phone formats collapse to one value", () => {
   for (const p of ["01712345678", "+880 1712-345678", "8801712345678", "০১৭১২৩৪৫৬৭৮"])
-    assert.strictEqual(normPhone(p), "+8801712345678");
-  assert.strictEqual(normPhone("12345"), null);
+    assert.strictEqual(C.text.phone(p), "+8801712345678");
+  assert.strictEqual(C.text.phone("12345"), null);
 });
 
 test("same email, phone or university + student ID is rejected", () => {
@@ -67,8 +67,30 @@ test("rejected payment leaves the count and can be resubmitted", () => {
 });
 
 test("sample data loads and flags the likely duplicate", () => {
-  const s = createStore(CONFIG, sampleState(CONFIG));
+  const s = C.createStore(CONFIG, C.sampleState(CONFIG));
   assert.strictEqual(s.stats().profiles, 6);
   assert.strictEqual(s.possibleDuplicates().length, 1);
   assert.ok(s.csv().includes('"01700-000001"'));
+});
+
+test("extra and renamed segments work without code changes", () => {
+  const config = copy();
+  config.segments = [
+    { id: "quiz", name: "Quiz", type: "solo", fee: 100, maxMembers: 1 },
+    { id: "poster", name: "Poster", type: "solo", fee: 150, maxMembers: 1 },
+    { id: "robot", name: "Robotics", type: "team", fee: 900, maxMembers: 5 }
+  ];
+  const { s, ids: [a] } = setup(1, config);
+  assert.ok(s.registerSolo(a, "poster", pay("TRX000001")).ok);
+  assert.strictEqual(s.stats().segments.length, 3);
+  assert.strictEqual(C.createStore(config, C.sampleState(config)).stats().profiles, 6);
+});
+
+test("saved entries for a removed segment do not crash the reports", () => {
+  const state = C.sampleState(CONFIG);
+  const config = copy();
+  config.segments = [config.segments[1]];   // solo removed after people registered
+  const s = C.createStore(config, state);
+  assert.ok(s.csv().includes("Removed segment (solo)"));
+  assert.doesNotThrow(() => s.stats());
 });

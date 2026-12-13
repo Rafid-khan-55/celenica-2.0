@@ -1,0 +1,36 @@
+// Inputs and forms. A field's `name` must match the error key returned by the rules.
+(function (C) {
+  "use strict";
+  var h = function () { return C.ui.h.apply(null, arguments); };
+  var count = 0;
+
+  C.ui.field = function (name, label, attrs, options) {
+    var id = "f" + (++count);
+    var input;
+    if (options) {
+      input = h("select", Object.assign({ id: id, name: name }, attrs),
+        h("option", { value: "" }, "Choose"),
+        options.map(function (o) { return h("option", { value: o }, o); }));
+    } else input = h("input", Object.assign({ id: id, name: name }, attrs));
+    return h("div", null, h("label", { for: id }, label), input, h("p", { class: "error", "data-for": name }));
+  };
+
+  // Reads its fields, runs `action(values)`, shows errors next to fields, calls onSuccess if ok.
+  C.ui.form = function (children, submitLabel, action, onSuccess) {
+    var f = h("form", { novalidate: true }, children,
+      h("p", { class: "error", "data-for": "form" }),
+      h("button", { type: "submit" }, submitLabel));
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var res = action(Object.fromEntries(new FormData(f)));
+      f.querySelectorAll("[data-for]").forEach(function (p) {
+        var key = p.getAttribute("data-for");
+        p.textContent = (res.errors && res.errors[key]) || "";
+        var input = f.elements[key];
+        if (input) input.setAttribute("aria-invalid", p.textContent ? "true" : "false");
+      });
+      if (res.ok) onSuccess();
+    });
+    return f;
+  };
+})(globalThis.Celenica = globalThis.Celenica || {});

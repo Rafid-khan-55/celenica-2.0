@@ -1,0 +1,17 @@
+/* Where things sit on the page, including phone widths. */
+.demo-strip { margin: 0; padding: 6px 16px; background: var(--ink); color: #fff; font-size: 13px; text-align: center; }
+.top { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between;
+  padding: 28px max(16px, calc((100% - 1040px) / 2)) 20px; background: var(--cobalt); color: #fff; }
+.top p { margin: 8px 0 0; }
+nav { display: flex; gap: 6px; }
+nav button { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.5); }
+nav button[aria-current="page"] { background: var(--marigold); border-color: var(--marigold); color: var(--ink); }
+main { max-width: 1072px; margin: 0 auto; padding: 28px 16px 64px; }
+
+.narrow { max-width: 480px; margin: 0 auto; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stack > * + * { margin-top: 18px; }
+.dash { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
+@media (max-width: 760px) { .dash { grid-template-columns: 1fr; } }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.scroll { overflow-x: auto; }

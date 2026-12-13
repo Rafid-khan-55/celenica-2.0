@@ -1,0 +1,8 @@
+/* Colours and fonts. Change the look here first. */
+:root {
+  --ink: #141a3a; --cobalt: #2338a8; --paper: #eef1fa; --card: #ffffff;
+  --marigold: #f5ad14; --ok: #0d6e55; --bad: #b0271f; --muted: #575e7d; --line: #cdd3ea;
+  --on-ink-muted: #c6ccee;
+  --display: "Bricolage Grotesque", "Segoe UI", sans-serif;
+  --body: "Figtree", "Segoe UI", sans-serif;
+}
