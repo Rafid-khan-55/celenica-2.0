@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -146,11 +146,13 @@ with sync_playwright() as p:
     check("profile gets a random 5 digit ID", see("CEL-") and re.search(r"CEL-[1-9]\d{4}\b", page.inner_text(".pass")))
 
     open_contest("solo")
+    page.fill("[name=refCode]", "amb 07")
     pay("TRX00000001")
     check("database error shows by the field", see("This is needed for this contest."))
     page.select_option("[name=info_year]", "2nd")
     page.click("button:text-is('Register')")
     check("solo registration is saved", see("Your registration"))
+    check("reference code is saved and shown", see("Reference code: AMB07"))
     page.click("text=Edit answers")
     page.select_option("[name=info_year]", "3rd")
     page.click("text=Save answers")
@@ -235,10 +237,18 @@ with sync_playwright() as p:
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("update app.profiles set name = 'Arif Hasan' where name = 'Arif Changed'")
     page.wait_for_selector(".headline")
+    with page.expect_download() as dl:
+        page.click("text=Download reference codes")
+    csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
+    check("reference codes download", '"AMB07"' in csv and "Arif Hasan" in csv)
+    page.wait_for_selector(".headline")
     page.locator("tr", has_text="TRX00000002").locator("text=Manage").click()
     page.fill("[name=teamName]", "Renamed")
+    page.fill("[name=refCode]", "FIX9")
     page.click("text=Save changes")
     check("admin renames a team", see("Team Renamed"))
+    with psycopg.connect(dbname=DB) as c:
+        check("admin fixes a reference code", c.execute("select ref_code from app.entries where team_name = 'Renamed'").fetchone()[0] == "FIX9")
     member = page.locator(f"[data-member={nadia}]")
     member.locator("button", has_text="Remove").click()
     member.locator("button", has_text="Press again").click()

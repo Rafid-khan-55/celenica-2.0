@@ -35,7 +35,8 @@
       };
       return [
         [h("div", null, store.segment(r.segmentId).name + (r.teamName ? ", " + r.teamName : "")),
-          h("div", { class: "hint" }, store.infoText(r))],
+          h("div", { class: "hint" }, store.infoText(r)),
+          r.refCode ? h("div", { class: "hint" }, "Reference code: " + r.refCode) : null],
         store.user(r.leaderId).name + " (" + r.leaderId + ")",
         p.method + " " + C.text.localPhone(p.sender), p.trxId, "৳" + p.amount, C.ui.badge(p.status),
         h("div", { class: "row" }, p.status === "pending"
@@ -88,14 +89,20 @@
     C.views.downloadCsv(app, "celenica-participants.csv", function () { return app.store.csv(); });
   }
 
+  function codes(app) {
+    C.views.downloadCsv(app, "celenica-reference-codes.csv", function () { return app.store.toCsv(app.store.referenceRows()); });
+  }
+
   function actions(app) {
     var h = C.ui.h;
     if (app.live) return h("div", { class: "row" },
       C.ui.button("Download participants (CSV)", function () { download(app); }),
+      C.ui.button("Download reference codes (CSV)", function () { codes(app); }, "quiet"),
       C.ui.button("Refresh", app.refresh, "quiet"),
       C.ui.button("Sign out", app.signOut, "quiet"));
     return h("div", { class: "row" },
       C.ui.button("Download participants (CSV)", function () { download(app); }),
+      C.ui.button("Download reference codes (CSV)", function () { codes(app); }, "quiet"),
       C.ui.button("Reload sample data", function () { app.resetData(C.sampleState(app.config), "Sample data loaded"); }, "quiet"),
       C.ui.button("Start empty", function () { app.resetData(C.emptyState(), "All demo data cleared"); }, "quiet"));
   }

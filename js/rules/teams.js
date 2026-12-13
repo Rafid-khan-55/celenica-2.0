@@ -38,7 +38,7 @@
       var members = [{ userId: leaderId, status: "accepted" }].concat(
         ids.map(function (id) { return { userId: id, status: "invited" }; }));
       var r = { id: state.nextReg++, segmentId: segId, leaderId: leaderId, teamName: teamName,
-                members: members, payment: pay.value, info: details.value };
+                members: members, payment: pay.value, info: details.value, refCode: pay.refCode };
       state.regs.push(r);
       ctx.changed();
       return C.result.ok({ reg: r });

@@ -14,7 +14,7 @@
       if (Object.keys(errors).length) return C.result.fields(errors);
       pay.value.amount = seg.fee;
       var r = { id: state.nextReg++, segmentId: segId, leaderId: userId, teamName: null,
-                members: [{ userId: userId, status: "accepted" }], payment: pay.value, info: details.value };
+                members: [{ userId: userId, status: "accepted" }], payment: pay.value, info: details.value, refCode: pay.refCode };
       state.regs.push(r);
       ctx.changed();
       return C.result.ok({ reg: r });

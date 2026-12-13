@@ -188,3 +188,16 @@ test("a contest list has only the chosen columns and the chosen payments", () =>
   assert.strictEqual(s.exportList("", "confirmed", ["id"]).length, 3);
   assert.strictEqual(s.exportList("", "all", ["id"]).length, 4);   // the third person joined nothing
 });
+
+test("a reference code is optional, cleaned, kept on resubmit and listed", () => {
+  const { s, ids } = setup(2);
+  assert.ok(s.registerSolo(ids[0], "solo", Object.assign(pay("TRX000001"), { refCode: "bad code!" }), { year: "1st" }).errors.refCode);
+  assert.ok(s.registerSolo(ids[0], "solo", Object.assign(pay("TRX000001"), { refCode: " amb 07 " }), { year: "1st" }).ok);
+  assert.ok(s.registerSolo(ids[1], "solo", pay("TRX000002"), { year: "1st" }).ok);
+  const entry = s.state.regs[0];
+  s.setPaymentStatus(entry.id, "rejected");
+  assert.ok(s.resubmitPayment(ids[0], entry.id, pay("TRX000003")).ok);
+  const rows = s.referenceRows();
+  assert.strictEqual(rows.length, 2);
+  assert.deepStrictEqual([rows[1][0], rows[1][3], rows[1][8]], ["AMB07", ids[0], "Being checked"]);
+});

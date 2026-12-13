@@ -54,7 +54,8 @@
       isLeader ? answerEditor(app, seg, r) : null,
       p.status === "pending" ? h("p", { class: "hint" }, "The organisers are checking the payment.") : null,
       p.status === "verified" ? h("p", null, "You are confirmed for this contest.") : null,
-      isLeader ? h("p", { class: "hint" }, p.method + " " + C.text.localPhone(p.sender) + ", transaction " + p.trxId + ", ৳" + p.amount) : null);
+      isLeader ? h("p", { class: "hint" }, p.method + " " + C.text.localPhone(p.sender) + ", transaction " + p.trxId + ", ৳" + p.amount) : null,
+      isLeader && r.refCode ? h("p", { class: "hint" }, "Reference code: " + r.refCode) : null);
 
     var openSlot = r.members.filter(function (m) { return m.status !== "declined"; }).length < seg.maxMembers;
     if (isLeader && seg.type === "team" && openSlot) {
@@ -93,7 +94,7 @@
         fields.push(C.ui.field("member" + i, "Teammate " + i + " ID (optional)", { placeholder: "CEL-0004" }));
       fields.push(h("p", { class: "error", "data-for": "members" }));
     }
-    fields.push(C.views.paymentFields(app, seg.fee));
+    fields.push(C.views.paymentFields(app, seg.fee, true));
 
     var body = app.form(fields, "Register", function (d) {
       if (seg.type === "solo") return app.store.registerSolo(me, seg.id, d, C.views.infoValues(seg, d));

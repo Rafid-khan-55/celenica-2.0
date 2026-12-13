@@ -39,7 +39,7 @@
         if (!users[m.id]) users[m.id] = { id: m.id, name: m.name || "Teammate" };
       });
       var p = e.payment;
-      return { id: e.id, segmentId: e.contest, leaderId: leader.id, teamName: e.team_name, info: e.info,
+      return { id: e.id, segmentId: e.contest, leaderId: leader.id, teamName: e.team_name, info: e.info, refCode: e.ref_code || "",
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
                payment: { status: p.status, method: p.method, sender: p.sender, trxId: p.trx_id, amount: p.amount } };
     });
@@ -51,7 +51,7 @@
     // IDs are random, so list people in the order they signed up.
     state.users = d.profiles.slice().sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(profile);
     state.regs = d.entries.map(function (e) {
-      return { id: e.id, segmentId: e.contest_id, leaderId: e.leader, teamName: e.team_name, info: e.info,
+      return { id: e.id, segmentId: e.contest_id, leaderId: e.leader, teamName: e.team_name, info: e.info, refCode: e.ref_code || "",
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
                payment: { status: e.pay_status, method: e.pay_method, sender: e.pay_sender, trxId: e.pay_trx,
                           amount: e.pay_amount } };
@@ -135,12 +135,17 @@
     store.updateProfile = function (id, d) {
       return change("update_profile", { name: d.name, phone: d.phone, tshirt: d.tshirt });
     };
+    // The "with code" functions are used only when there is a code to save.
+    function register(args, payment) {
+      var code = C.text.refCode(payment.refCode);
+      Object.assign(args, paymentArgs(payment));
+      return code ? change("register_with_code", Object.assign(args, { ref_code: code })) : change("register", args);
+    }
     store.registerSolo = function (me, seg, payment, info) {
-      return change("register", Object.assign({ contest: seg, team_name: null, member_ids: [], info: info }, paymentArgs(payment)));
+      return register({ contest: seg, team_name: null, member_ids: [], info: info }, payment);
     };
     store.registerTeam = function (me, seg, d) {
-      return change("register", Object.assign({ contest: seg, team_name: d.teamName,
-        member_ids: d.memberIds.filter(Boolean), info: d.info }, paymentArgs(d.payment)));
+      return register({ contest: seg, team_name: d.teamName, member_ids: d.memberIds.filter(Boolean), info: d.info }, d.payment);
     };
     store.invite = function (me, entry, id) { return change("invite", { entry: entry, member_id: id }); };
     store.respondInvite = function (me, entry, accept) { return change("respond_invite", { entry: entry, accept: accept }); };
@@ -163,8 +168,11 @@
     };
     store.adminDeleteProfile = function (id) { return change("admin_delete_profile", { id: id }); };
     store.adminUpdateEntry = function (entry, d) {
-      return change("admin_update_entry", Object.assign({ entry: entry, team_name: d.teamName || null, info: d.info },
-        paymentArgs(d.payment)));
+      var args = Object.assign({ entry: entry, team_name: d.teamName || null, info: d.info }, paymentArgs(d.payment));
+      var reg = state.regs.find(function (r) { return r.id === entry; });
+      var code = C.text.refCode(d.payment.refCode);
+      if (code === ((reg && reg.refCode) || "")) return change("admin_update_entry", args);
+      return change("admin_update_entry_with_code", Object.assign(args, { ref_code: code }));
     };
     store.adminAddMember = function (entry, id) { return change("admin_add_member", { entry: entry, member_id: id }); };
     store.adminRemoveMember = function (entry, id) { return change("admin_remove_member", { entry: entry, member_id: id }); };

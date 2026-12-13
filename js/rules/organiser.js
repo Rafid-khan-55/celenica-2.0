@@ -33,6 +33,7 @@
       if (Object.keys(errors).length) return C.result.fields(errors);
       r.teamName = teamName;
       r.info = details.value;
+      if (input.payment.refCode !== undefined) r.refCode = pay.refCode;
       Object.assign(r.payment, { method: pay.value.method, sender: pay.value.sender, trxId: pay.value.trxId });
       return done();
     };

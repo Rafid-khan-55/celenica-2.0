@@ -29,7 +29,7 @@ select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',
   'visitors can run public_info and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 27, 'signed-in people get exactly the 27 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 29, 'signed-in people get exactly the 29 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -142,3 +142,16 @@ reset role; update app.settings set registration_closes = now() - interval '1 da
 select t.fails($q$select register('cad',null,null,'{"software":"Other"}','bKash','01711000002','TRX00000013')$q$, 'closed', 'registration closes');
 select t.as('a@x.com');
 select t.fails($q$select update_answers(1,'{"year":"1st"}')$q$, 'time to change', 'answer editing closes');
+
+-- reference codes
+reset role; update app.contests set seat_limit = null, open = true where id = 'quiz';
+update app.settings set registration_opens = null, registration_closes = null;
+set role authenticated;
+select t.as('z@x.com'); select create_profile('Zara Code', '01711000099', 'SUST', 'Z99', 'M');
+select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01711000099','TRXREF00001','bad code!')$q$, '20 letters', 'a bad reference code is refused');
+select t.ok(jsonb_array_length(my_page() -> 'entries') = 0, 'and nothing is registered');
+select register_with_code('quiz', null, null, '{}', 'bKash', '01711000099', 'TRXREF00001', ' amb 07 ');
+select t.ok(my_page() #>> '{entries,0,ref_code}' = 'AMB07', 'reference code is cleaned and saved');
+select t.fails($q$select admin_update_entry_with_code(1,null,'{}','bKash','01711000099','TRXREF00002','X')$q$, 'do not have access', 'participants cannot change codes afterwards');
+select t.as('admin@x.com');
+select t.ok((select e ->> 'ref_code' from jsonb_array_elements(admin_data() -> 'entries') e where e ->> 'pay_trx' = 'TRXREF00001') = 'AMB07', 'admin sees the code');

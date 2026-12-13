@@ -28,6 +28,7 @@
     studentId: function (s) { return ascii(s).toUpperCase().replace(/[^\p{L}\p{N}]/gu, ""); },
     university: function (s) { return ascii(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, ""); },
     trxId: function (s) { return ascii(s).toUpperCase().replace(/\s/g, ""); },
+    refCode: function (s) { return ascii(s).toUpperCase().replace(/\s/g, ""); },
     // Same words in any order or case give the same key.
     nameKey: function (s) {
       return ascii(s).toLowerCase().split(/[^\p{L}\p{M}]+/u).filter(Boolean).sort().join(" ");

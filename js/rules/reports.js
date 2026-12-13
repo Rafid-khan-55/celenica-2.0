@@ -77,6 +77,19 @@
       return api.toCsv(rows);
     };
 
+    // Registrations that gave a reference code: who to send money back to, one row per registration.
+    api.referenceRows = function () {
+      var rows = [["Reference code", "Contest", "Team", "ID", "Name", "Method", "Paid from", "Amount", "Payment status"]];
+      state.regs.filter(function (r) { return r.refCode; })
+        .sort(function (a, b) { return a.refCode.localeCompare(b.refCode); })
+        .forEach(function (r) {
+          var u = api.user(r.leaderId), p = r.payment;
+          rows.push([r.refCode, api.segment(r.segmentId).name, r.teamName, u.id, u.name, p.method,
+            C.text.localPhone(p.sender), p.amount, PAYMENT[p.status]]);
+        });
+      return rows;
+    };
+
     // Lists for other organisers: one contest (or "" for everyone), which payments count, and chosen columns.
     var STATES = { confirmed: ["verified"], expected: ["verified", "pending"], all: ["verified", "pending", "rejected"] };
     var PAYMENT = { verified: "Confirmed", pending: "Being checked", rejected: "Rejected" };
