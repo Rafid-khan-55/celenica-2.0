@@ -1,9 +1,13 @@
-// Screen: pretend sign-in. The real site replaces this with Google sign-in.
+// Screen: Google sign-in on the live site, pretend sign-in in the offline demo.
 (function (C) {
   "use strict";
   C.views = C.views || {};
   C.views.signIn = function (app) {
     var h = C.ui.h;
+    if (app.live) return h("div", { class: "sheet narrow" },
+      h("h2", null, "Sign in"),
+      h("p", null, "Use your Google account. You get one Celenica ID for every contest."),
+      C.ui.button("Continue with Google", function () { app.store.signIn(); }));
     return h("div", { class: "sheet narrow" },
       h("h2", null, "Sign in"),
       h("p", { class: "hint" }, "The real site will use a Google sign-in button. In this demo, type any email."),

@@ -52,3 +52,6 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Buttons for things that cannot be undone */
 button.quiet.danger { border-color: var(--bad); color: var(--bad); }
+
+/* Payment checker list */
+li.payment { flex-wrap: wrap; }

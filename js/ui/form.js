@@ -25,14 +25,23 @@
       h("button", { type: "submit" }, submitLabel));
     f.addEventListener("submit", function (e) {
       e.preventDefault();
-      var res = action(Object.fromEntries(new FormData(f)));
-      f.querySelectorAll("[data-for]").forEach(function (p) {
-        var key = p.getAttribute("data-for");
-        p.textContent = (res.errors && res.errors[key]) || "";
-        var input = f.elements[key];
-        if (input) input.setAttribute("aria-invalid", p.textContent ? "true" : "false");
+      var button = f.querySelector("button[type=submit]");
+      if (button.disabled) return;
+      button.disabled = true;   // no double submits while the server answers
+      C.then(action(Object.fromEntries(new FormData(f))), function (res) {
+        button.disabled = false;
+        var shown = false;
+        f.querySelectorAll("[data-for]").forEach(function (p) {
+          var key = p.getAttribute("data-for");
+          p.textContent = (res.errors && res.errors[key]) || "";
+          if (p.textContent) shown = true;
+          var input = f.elements[key];
+          if (input) input.setAttribute("aria-invalid", p.textContent ? "true" : "false");
+        });
+        if (res.ok) return onSuccess();
+        // an error for a field this form does not have still has to be seen
+        if (!shown) f.querySelector('[data-for="form"]').textContent = Object.values(res.errors)[0];
       });
-      if (res.ok) onSuccess();
     });
     return f;
   };

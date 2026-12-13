@@ -33,9 +33,10 @@
     return h("section", { class: "sheet" }, h("h3", null, "Delete profile"),
       h("p", { class: "hint" }, "For duplicates. Only possible when the person is not in any entry."),
       C.ui.confirmButton("Delete profile", function () {
-        var res = app.store.adminDeleteProfile(u.id);
-        C.ui.toast(res.ok ? "Profile deleted" : res.errors.form);
-        if (res.ok) app.back("#/organiser");
+        C.then(app.store.adminDeleteProfile(u.id), function (res) {
+          C.ui.toast(res.ok ? "Profile deleted" : res.errors.form);
+          if (res.ok) app.back("#/organiser");
+        });
       }));
   }
 

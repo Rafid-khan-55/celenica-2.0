@@ -25,9 +25,10 @@
     }
     return h("div", null,
       app.form(C.views.infoFields(seg, r.info), "Save answers", function (d) {
-        var res = app.store.updateAnswers(app.session.me, r.id, C.views.infoValues(seg, d));
-        if (res.ok) close();
-        return res;
+        return C.then(app.store.updateAnswers(app.session.me, r.id, C.views.infoValues(seg, d)), function (res) {
+          if (res.ok) close();
+          return res;
+        });
       }, "Answers saved"),
       C.ui.button("Cancel", function () { close(); app.render(); }, "quiet small"));
   }
@@ -72,8 +73,19 @@
     return card;
   };
 
+  // Live site only: the database refuses too, this just says so before someone pays.
+  function closedReason(app, seg) {
+    var now = new Date(), c = app.config;
+    if (seg.open === false) return "This contest is not open for registration.";
+    if (c.opens && now < c.opens) return "Registration has not opened yet.";
+    if (c.closes && now > c.closes) return "Registration is closed.";
+    return null;
+  }
+
   C.views.signupCard = function (app, seg) {
     var h = C.ui.h, me = app.session.me, fields = [];
+    var closed = closedReason(app, seg);
+    if (closed) return h("section", { class: "sheet" }, h("h2", null, "Register"), h("p", null, closed));
     fields.push(C.views.infoFields(seg));
     if (seg.type === "team") {
       fields.unshift(C.ui.field("teamName", "Team name"));

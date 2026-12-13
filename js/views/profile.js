@@ -8,7 +8,7 @@
     other.hidden = true;
     var uni = field("university", "University", {
       onchange: function (e) { other.hidden = e.target.value !== "Other"; }
-    }, app.config.universities.concat("Other"));
+    }, app.live ? app.config.universities : app.config.universities.concat("Other"));
 
     return h("div", { class: "sheet narrow" },
       h("h2", null, "Create your profile"),
@@ -22,10 +22,11 @@
       ], "Get my Celenica ID", function (d) {
         d.email = app.session.newEmail;
         if (d.university === "Other") d.university = d.otherUni;
-        var res = app.store.createProfile(d);
-        if (res.ok) { app.session.me = res.user.id; app.session.newEmail = null; }
-        else if (res.errors.email) res.errors.form = res.errors.email;
-        return res;
+        return C.then(app.store.createProfile(d), function (res) {
+          if (res.ok) { app.session.me = res.user.id; app.session.newEmail = null; }
+          else if (res.errors.email) res.errors.form = res.errors.email;
+          return res;
+        });
       }, "Profile created"),
       C.ui.button("Use a different email", app.signOut, "quiet small"));
   };

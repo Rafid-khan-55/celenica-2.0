@@ -1,0 +1,138 @@
+\set ON_ERROR_STOP on
+\o /dev/null
+create schema t;
+grant usage on schema t to anon, authenticated;
+create function t.as(email text, provider text default 'google') returns void language sql as
+  $$ select set_config('request.jwt.claims', case when email is null then '' else
+       json_build_object('email', email, 'app_metadata', json_build_object('providers', json_build_array(provider)))::text end, false) $$;
+create function t.ok(cond boolean, what text) returns void language plpgsql as
+  $$ begin if cond is not true then raise exception 'FAIL %', what; end if; raise notice 'ok   %', what; end $$;
+create function t.fails(q text, expect text, what text) returns void language plpgsql as $$
+declare msg text;
+begin
+  begin execute q; exception when others then msg := sqlerrm; end;
+  if msg is null then raise exception 'FAIL % (it was allowed)', what; end if;
+  if msg not ilike '%' || expect || '%' then raise exception 'FAIL % (got: %)', what, msg; end if;
+  raise notice 'ok   %', what;
+end $$;
+
+insert into app.staff (email, role) values ('admin@x.com', 'admin');
+
+-- only the intended functions are open to the website
+select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
+  where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',
+  'visitors can run public_info and nothing else');
+select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
+  and has_function_privilege('authenticated', oid, 'execute')) = 27, 'signed-in people get exactly the 27 website functions');
+
+-- not signed in
+set role anon; select t.as(null);
+select t.ok(jsonb_array_length(public_info() -> 'contests') = 6, 'visitor sees the contest list');
+select t.fails('select my_page()', 'permission denied', 'visitor cannot call participant functions');
+select t.fails('select admin_data()', 'permission denied', 'visitor cannot call admin functions');
+select t.fails('select * from app.profiles', 'permission denied', 'visitor cannot read tables');
+reset role; set role authenticated;
+
+-- profiles and duplicates
+select t.as('a@x.com');
+select t.ok(create_profile('Arif  Hasan', '01711-000001', 'BUET', '21 00-001', 'M') = 'CEL-0001', 'first profile gets CEL-0001');
+select t.ok(my_page() -> 'profile' ->> 'phone' = '+8801711000001' and my_page() -> 'profile' ->> 'student_id' = '2100001', 'values are cleaned');
+select t.fails($q$select create_profile('Arif Two','01711000002','BUET','2100002','M')$q$, 'already has a profile', 'one profile per email');
+select t.as('b@x.com');
+select t.fails($q$select create_profile('Nadia','+8801711000001','BUET','2100002','S')$q$, 'phone number is already', 'one profile per phone');
+select t.fails($q$select create_profile('Nadia','০১৭১১০০০০০১','BUET','2100002','S')$q$, 'phone number is already', 'Bangla digits are the same number');
+select t.fails($q$select create_profile('Nadia','01711000002','BUET','2100001','S')$q$, 'student ID', 'one profile per student ID');
+select t.fails($q$select create_profile('Nadia','01711000002','My own uni','1','S')$q$, 'Choose your university', 'university must be from the list');
+select create_profile('Nadia Karim', '01711000002', 'BUET', '2100002', 'S');
+select t.as('c@x.com'); select create_profile('Sakib Rahman', '01711000003', 'RUET', '3', 'L');
+select t.as('d@x.com'); select create_profile('Mitu Das', '01711000004', 'SUST', '4', 'XL');
+select t.as('e@x.com', 'email');
+select t.fails($q$select create_profile('No Google','01711000009','SUST','9','L')$q$, 'Sign in with Google', 'only Google sign-in is accepted');
+
+-- registering
+select t.as('a@x.com');
+select t.fails($q$select register('solo',null,null,'{}','bKash','01711000001','TRX00000001')$q$, 'needed for this contest', 'required answer is enforced');
+select register('solo', null, null, '{"year":"2nd","junk":"x"}', 'bKash', '01711000001', 'trx0000 0001');
+select t.ok(my_page() #>> '{entries,0,payment,trx_id}' = 'TRX00000001' and not (my_page() #> '{entries,0,info}') ? 'junk', 'solo entry saved, unknown answers dropped');
+select t.fails($q$select register('solo',null,null,'{"year":"2nd"}','bKash','01711000001','TRX00000002')$q$, 'already registered', 'one entry per contest');
+select t.fails($q$select register('quiz',null,null,'{}','bKash','01711000001','TRX00000001')$q$, 'already been submitted', 'transaction ID used once');
+select register('team', 'Null Pointers', array['cel-0002', '3'], '{}', 'Nagad', '01711000001', 'TRX00000003');
+select t.ok(my_page() #>> '{entries,1,members,1,name}' is null, 'name is hidden until the invite is accepted');
+select t.fails($q$select invite(2,'4')$q$, 'full', 'team size limit');
+select t.as('b@x.com');
+select t.ok(my_page() #>> '{entries,0,my_status}' = 'invited' and my_page() #> '{entries,0,payment,trx_id}' is null, 'teammate sees the invite, not the payment details');
+select respond_invite(2, true);
+select t.fails($q$select invite(2,'4')$q$, 'Only the person who registered', 'teammate cannot invite');
+select t.fails($q$select update_answers(2,'{}')$q$, 'Only the person who registered', 'teammate cannot edit answers');
+select t.as('d@x.com');
+select t.fails($q$select respond_invite(2,true)$q$, 'no longer open', 'uninvited person cannot join');
+select t.fails($q$select register('team','null pointers',null,'{}','bKash','01711000004','TRX00000004')$q$, 'already has this name', 'team names are unique');
+select t.as('a@x.com');
+select update_answers(1, '{"year":"3rd"}');
+select t.ok(my_page() #>> '{entries,0,info,year}' = '3rd', 'answers can be edited before the cutoff');
+
+-- participants have no organiser rights
+select t.ok(my_role() is null, 'participant has no role');
+select t.fails('select * from payment_queue()', 'do not have access', 'participant cannot see payments');
+select t.fails($q$select set_payment_status(1,'verified')$q$, 'do not have access', 'participant cannot confirm a payment');
+select t.fails('select admin_data()', 'do not have access', 'participant cannot export');
+select t.fails($q$select add_staff('a@x.com','admin')$q$, 'do not have access', 'participant cannot make themselves admin');
+select t.fails($q$select app.save_profile(null,'z@x.com','Zed','01711000008','BUET','8','M')$q$, 'permission denied', 'internal functions are closed');
+select t.fails($q$update app.entries set pay_status = 'verified'$q$, 'permission denied', 'tables cannot be written directly');
+
+-- payment checker
+select t.as('admin@x.com'); select add_staff(' Money@X.com ', 'payments');
+select t.as('money@x.com');
+select t.ok((select count(*) from payment_queue()) = 2, 'checker sees the payments');
+select set_payment_status(1, 'verified');
+select set_payment_status(2, 'rejected');
+select t.fails($q$select set_payment_status(1,'rejected')$q$, 'already checked', 'checker cannot change a decision');
+select t.fails($q$select set_payment_status(2,'pending')$q$, 'already checked', 'checker cannot undo');
+select t.fails('select admin_data()', 'do not have access', 'checker cannot see participants');
+select t.fails('select * from audit_list()', 'do not have access', 'checker cannot read history');
+select t.fails($q$select admin_delete_entry(1)$q$, 'do not have access', 'checker cannot delete');
+select t.fails($q$select add_staff('friend@x.com','payments')$q$, 'do not have access', 'checker cannot add people');
+
+-- rejected payment
+select t.as('a@x.com');
+select t.fails($q$select cancel_rejected(1)$q$, 'only after a rejected', 'confirmed entry cannot be cancelled');
+select resubmit_payment(2, 'bKash', '01711000001', 'TRX00000009');
+select t.ok(my_page() #>> '{entries,1,payment,status}' = 'pending', 'rejected payment can be resubmitted');
+
+-- admin
+select t.as('admin@x.com');
+select t.ok(jsonb_array_length(admin_data() -> 'profiles') = 4 and jsonb_array_length(admin_data() -> 'entries') = 2, 'admin gets everything');
+select set_payment_status(1, 'pending');
+select t.fails($q$select remove_staff('admin@x.com')$q$, 'your own admin access', 'admin cannot lock themselves out');
+select t.fails($q$select add_staff('admin@x.com','payments')$q$, 'your own admin access', 'admin cannot demote themselves');
+select t.fails($q$select admin_save_profile('2','a@x.com','Nadia Karim','01711000002','BUET','2100002','S')$q$, 'already has a profile', 'admin edits keep duplicate rules');
+select admin_save_profile('2', 'b@x.com', 'Nadia Karim', '01711000002', 'BUET', '2100022', 'S');
+select t.fails($q$select admin_remove_member(2,'1')$q$, 'leader', 'leader cannot be removed');
+select admin_add_member(2, '3');
+select t.fails($q$select admin_add_member(2,'4')$q$, 'full', 'admin cannot overfill a team');
+select admin_set_leader(2, '2');
+select admin_remove_member(2, '1');
+select t.fails($q$select admin_delete_profile('2')$q$, 'in an entry', 'profile in an entry cannot be deleted');
+select admin_move_entry(2, 'showcase');
+select t.ok((select contest from payment_queue() where entry = 2) = 'Project Showcase', 'entry moves with its members');
+select admin_update_entry(2, 'New Name', '{}', 'bKash', '01711000001', 'TRX00000009');
+select admin_delete_entry(2);
+select admin_delete_profile('4');
+select t.ok((select count(*) from audit_list() where who = 'money@x.com' and what = 'entries') = 2, 'history shows who checked payments');
+select remove_staff('money@x.com');
+select t.as('money@x.com');
+select t.fails('select * from payment_queue()', 'do not have access', 'removed checker loses access at once');
+
+-- limits (changed by the owner, as in the table editor)
+reset role;
+update app.contests set seat_limit = 1 where id = 'quiz';
+update app.contests set min_members = 2 where id = 'poster';
+set role authenticated;
+select t.as('a@x.com'); select register('quiz', null, null, '{}', 'bKash', '01711000001', 'TRX00000010');
+select t.fails($q$select register('poster','Solo Team',null,'{"title":"T"}','bKash','01711000001','TRX00000011')$q$, 'at least 2', 'minimum team size');
+select t.as('b@x.com');
+select t.fails($q$select register('quiz',null,null,'{}','bKash','01711000002','TRX00000012')$q$, 'seats', 'seat limit');
+reset role; update app.settings set registration_closes = now() - interval '1 day', answers_editable_until = now() - interval '1 day'; set role authenticated;
+select t.fails($q$select register('cad',null,null,'{"software":"Other"}','bKash','01711000002','TRX00000013')$q$, 'closed', 'registration closes');
+select t.as('a@x.com');
+select t.fails($q$select update_answers(1,'{"year":"1st"}')$q$, 'time to change', 'answer editing closes');

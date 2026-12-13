@@ -18,3 +18,5 @@ input, select { width: 100%; padding: 9px 11px; border: 1.5px solid var(--line);
 .hint { color: var(--muted); font-size: 14px; margin: 4px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+[hidden] { display: none !important; }
+button:disabled { opacity: .6; cursor: default; }

@@ -1,4 +1,6 @@
 // Starts the app, keeps track of who is signed in, and decides which screen to show.
+// Live mode (served over http, with CONFIG.server set) uses the database. Opening index.html as a file,
+// or adding ?demo to the address, runs the offline demo.
 (function (C) {
   "use strict";
   var session = {
@@ -22,10 +24,18 @@
     session.manage = manage ? { type: manage[1], id: decodeURIComponent(manage[2]) } : null;
     session.editing = session.editingAnswers = false;
   }
-  var app = { config: CONFIG, session: session, store: null };
+  var live = !!(CONFIG.server && CONFIG.server.url) && /^https?:$/.test(location.protocol) &&
+    !/[?&]demo\b/.test(location.search);
+  var app = { config: CONFIG, session: session, store: null, live: live };
+  var loading = live, problem = null, loads = 0;
 
+  function notice(text, button) {
+    return C.ui.h("div", { class: "sheet narrow" }, C.ui.h("p", null, text), button);
+  }
   app.render = function () {
-    if (session.me && !app.store.user(session.me)) session.me = null;   // profile deleted by an organiser
+    if (!live && session.me && !app.store.user(session.me)) session.me = null;   // profile deleted by an organiser
+    var role = live && app.store.role;
+    if (live) document.getElementById("tab-organiser").hidden = !role;
     ["participant", "organiser"].forEach(function (v) {
       var tab = document.getElementById("tab-" + v);
       if (v === session.view) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
@@ -34,14 +44,46 @@
         ? (session.manage ? (session.manage.type === "entry" ? "manageEntry" : "managePerson") : "organiser")
       : session.me ? (session.contest ? "contest" : "dashboard")
       : session.newEmail ? "profile" : "signIn";
-    document.getElementById("app").replaceChildren(
-      C.ui.safe(name, function () { return C.views[name](app); }));
+    if (live && session.view === "organiser") {
+      if (!app.store.email) name = "signIn";
+      else if (!role) name = "noAccess";
+      else if (role === "payments") name = "checker";
+    }
+    var screen = problem ? notice(problem, C.ui.button("Try again", function () { location.reload(); }))
+      : loading ? notice("Loading...")
+      : name === "noAccess" ? notice("This account has no organiser access.")
+      : C.ui.safe(name, function () { return C.views[name](app); });
+    document.getElementById("app").replaceChildren(screen);
   };
 
   // For buttons: show the outcome, then redraw.
   app.run = function (result, successMessage) {
-    C.ui.toast(result.ok ? successMessage : result.errors.form);
+    C.then(result, function (res) {
+      C.ui.toast(res.ok ? successMessage : Object.values(res.errors)[0]);
+      app.render();
+    });
+  };
+  // Live site: fetch this screen's data again, then draw it. (The demo only needs to draw.)
+  app.refresh = function () {
+    if (!live) return app.render();
+    var mine = ++loads;
+    loading = true; problem = null;
     app.render();
+    app.store.load(session.view).then(function (me) {
+      if (mine !== loads) return;   // the person has already moved on
+      if (session.view === "participant") {
+        session.me = me ? me.id : null;
+        session.newEmail = me ? null : app.store.email;
+      }
+      loading = false;
+      app.render();
+    }).catch(function (e) {
+      if (mine !== loads) return;
+      console.error(e);
+      loading = false;
+      problem = "Could not load. " + (e && e.code ? e.message : "Check your internet and try again.");
+      app.render();
+    });
   };
   // For forms: errors stay next to the fields; success shows a message and redraws.
   app.form = function (children, submitLabel, action, successMessage) {
@@ -58,7 +100,7 @@
     try { history[replace ? "replaceState" : "pushState"]({ inApp: !replace }, "", hash); }
     catch (e) { console.warn("Address not updated", e); }
     readAddress();
-    app.render();
+    app.refresh();
     window.scrollTo(0, 0);
   };
   // Back to the previous screen, or to `fallback` if this screen was opened directly.
@@ -71,7 +113,11 @@
     session.me = session.newEmail = null;
     app.go(session.view === "organiser" ? "#/organiser" : "#/", true);
   }
-  app.signOut = leave;
+  app.signOut = function () {
+    if (!live) return leave();
+    var reload = function () { location.replace(location.pathname); };
+    app.store.signOut().then(reload, reload);
+  };
   app.resetData = function (state, message) {
     app.store = C.createStore(CONFIG, state, C.storage.save);
     C.storage.save(state);
@@ -80,22 +126,59 @@
     C.ui.toast(message);
   };
 
-  try {
-    app.store = C.createStore(CONFIG, C.storage.load(CONFIG), C.storage.save);
-    document.getElementById("dates").textContent =
-      "Registration " + CONFIG.registrationWindow + ". Event day " + CONFIG.eventDay + ".";
+  function listen() {
     ["participant", "organiser"].forEach(function (v) {
       document.getElementById("tab-" + v).addEventListener("click", function () { app.go(v === "organiser" ? "#/organiser" : "#/"); });
     });
     window.addEventListener("popstate", function () {
       readAddress();
-      app.render();
+      app.refresh();
       window.scrollTo(0, 0);
     });
-    readAddress();
-    app.render();
-  } catch (e) {
+  }
+  function dates(text) {
+    document.getElementById("dates").textContent = text + " Event day " + CONFIG.eventDay + ".";
+  }
+  function broken(e) {
     console.error(e);
     document.getElementById("app").textContent = "The site could not start. Please tell the organisers.";
   }
+
+  function startDemo() {
+    app.store = C.createStore(CONFIG, C.storage.load(CONFIG), C.storage.save);
+    dates("Registration " + CONFIG.registrationWindow + ".");
+    listen();
+    readAddress();
+    app.render();
+  }
+
+  function startLive() {
+    var strip = document.querySelector(".demo-strip");
+    strip.hidden = true;
+    var client = supabase.createClient(CONFIG.server.url, CONFIG.server.key, { auth: { flowType: "pkce" } });
+    app.store = C.createRemoteStore(CONFIG, client);
+    // Google sends people back with an error in the address if sign-in was cancelled or refused.
+    var failed = (location.search + location.hash).match(/error_description=([^&]+)/);
+    readAddress();
+    app.render();
+    app.store.start().then(function () {
+      dates(CONFIG.closesOn ? "Registration closes " + C.text.date(CONFIG.closesOn) + "." : "");
+      if (/X/.test(CONFIG.payTo)) {
+        strip.hidden = false;
+        strip.textContent = "Test version. Do not send money.";
+      }
+      if (failed) C.ui.toast("Sign-in failed: " + decodeURIComponent(failed[1].replace(/\+/g, " ")));
+      listen();
+      app.refresh();
+    }).catch(function (e) {
+      console.error(e);
+      loading = false;
+      problem = "Could not reach the server. Check your internet and try again.";
+      app.render();
+    });
+  }
+
+  try {
+    if (live) startLive(); else startDemo();
+  } catch (e) { broken(e); }
 })(globalThis.Celenica = globalThis.Celenica || {});

@@ -95,6 +95,10 @@
 
   function actions(app) {
     var h = C.ui.h;
+    if (app.live) return h("div", { class: "row" },
+      C.ui.button("Download participants (CSV)", function () { download(app); }),
+      C.ui.button("Refresh", app.refresh, "quiet"),
+      C.ui.button("Sign out", app.signOut, "quiet"));
     return h("div", { class: "row" },
       C.ui.button("Download participants (CSV)", function () { download(app); }),
       C.ui.button("Reload sample data", function () { app.resetData(C.sampleState(app.config), "Sample data loaded"); }, "quiet"),
@@ -105,12 +109,13 @@
     var h = C.ui.h;
     var part = function (name, build) { return C.ui.safe(name, function () { return build(app); }); };
     return h("div", { class: "stack" },
-      h("p", { class: "hint" }, "In the real site only organisers can open this page."),
+      app.live ? null : h("p", { class: "hint" }, "In the real site only organisers can open this page."),
       part("headcount", headline),
       h("div", { class: "grid2" }, part("T-shirt", tshirts), part("segment totals", segments)),
       part("payments", payments),
       part("participants", participants),
       part("duplicates", duplicates),
+      app.live ? part("access list", C.views.staff) : null,
       part("data buttons", actions));
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

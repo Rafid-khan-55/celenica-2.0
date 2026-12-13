@@ -4,6 +4,13 @@ var CONFIG = {
   registrationWindow: "1 January to 31 January 2027",
   eventDay: "19 February 2027",
   editAnswersUntil: "2027-02-05",   // last day people can change their contest answers (YYYY-MM-DD)
+  // The real database. Both values are meant to be public. NEVER put a "secret" or "service_role" key here.
+  // On the live site, contests, universities, dates and the payment number come from the database
+  // (Supabase table editor, schema "app"), and the matching values below are used only by the offline demo.
+  server: {
+    url: "https://iydxebqkuzlkdxdzghhn.supabase.co",
+    key: "sb_publishable_x8vNq_MG4VGFFa-uFLDL2w_hNvXEfBD"
+  },
   idPrefix: "CEL-",
   payTo: "01XXXXXXXXX",            // demo placeholder, not a real number
   tshirtSizes: ["S", "M", "L", "XL", "XXL"],

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Builds a throwaway database from the setup files and runs tests.sql. Needs PostgreSQL and a superuser.
+# Usage: sh run.sh      (set PGHOST / PGPORT / PGUSER if your server is elsewhere)
+set -e
+cd "$(dirname "$0")"
+dropdb --if-exists celenica_test
+createdb celenica_test
+for f in fake-supabase.sql ../1-setup.sql ../2-placeholder-data.sql tests.sql; do
+  psql -q -v ON_ERROR_STOP=1 -d celenica_test -f "$f"
+done
+dropdb celenica_test
+echo "all database tests passed"

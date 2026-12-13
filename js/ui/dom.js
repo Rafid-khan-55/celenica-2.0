@@ -34,6 +34,11 @@
     return button;
   };
 
+  // The demo answers at once, the live site answers later with a Promise. This handles both.
+  C.then = function (result, next) {
+    return result && typeof result.then === "function" ? result.then(next) : next(result);
+  };
+
   var STATUS_TEXT = { pending: "Payment being checked", verified: "Confirmed", rejected: "Payment rejected",
                       accepted: "Joined", invited: "Invited", declined: "Declined" };
   C.ui.badge = function (status) { return h("span", { class: "status " + status }, STATUS_TEXT[status]); };

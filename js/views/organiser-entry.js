@@ -58,9 +58,10 @@
         function (d) { return app.store.adminMoveEntry(r.id, d.target); }, "Entry moved") : null,
       h("p", { class: "hint" }, "Deleting removes the entry for everyone in it. Refunds are done by you, outside this site."),
       C.ui.confirmButton("Delete entry", function () {
-        var res = app.store.adminDeleteEntry(r.id);
-        C.ui.toast(res.ok ? "Entry deleted" : res.errors.form);
-        app.back("#/organiser");
+        C.then(app.store.adminDeleteEntry(r.id), function (res) {
+          C.ui.toast(res.ok ? "Entry deleted" : res.errors.form);
+          app.back("#/organiser");
+        });
       }));
   }
 
