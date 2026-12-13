@@ -11,6 +11,13 @@
     ascii: ascii,
     collapse: function (s) { return String(s || "").trim().replace(/\s+/g, " "); },
     isEmail: function (s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); },
+    // "2027-02-05" becomes "5 February 2027".
+    date: function (iso) {
+      var p = String(iso).split("-");
+      var months = ["January", "February", "March", "April", "May", "June", "July",
+                    "August", "September", "October", "November", "December"];
+      return Number(p[2]) + " " + months[p[1] - 1] + " " + p[0];
+    },
     email: function (s) { return ascii(s).toLowerCase(); },
     // Returns +8801XXXXXXXXX, or null if it is not a Bangladeshi mobile number.
     phone: function (s) {

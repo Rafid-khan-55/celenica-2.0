@@ -4,15 +4,17 @@
   C.rules.solo = function (ctx) {
     var state = ctx.state, api = ctx.api;
 
-    api.registerSolo = function (userId, segId, payment) {
+    api.registerSolo = function (userId, segId, payment, info) {
       var seg = api.segment(segId);
       if (!api.user(userId) || seg.type !== "solo") return C.result.message("Unknown participant or segment.");
       if (api.joined(userId, segId)) return C.result.message("You are already registered for " + seg.name + ".");
+      var details = api.checkInfo(seg, info);
       var pay = api.checkPayment(payment);
-      if (Object.keys(pay.errors).length) return C.result.fields(pay.errors);
+      var errors = Object.assign({}, details.errors, pay.errors);
+      if (Object.keys(errors).length) return C.result.fields(errors);
       pay.value.amount = seg.fee;
       var r = { id: state.nextReg++, segmentId: segId, leaderId: userId, teamName: null,
-                members: [{ userId: userId, status: "accepted" }], payment: pay.value };
+                members: [{ userId: userId, status: "accepted" }], payment: pay.value, info: details.value };
       state.regs.push(r);
       ctx.changed();
       return C.result.ok({ reg: r });

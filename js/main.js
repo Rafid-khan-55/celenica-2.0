@@ -4,16 +4,36 @@
   var session = {
     view: "participant",
     me: null,        // signed-in participant ID
-    newEmail: null   // signed in, but no profile yet
+    newEmail: null,  // signed in, but no profile yet
+    contest: null,   // contest page being viewed, taken from the address (#/contest/id)
+    editing: false,  // profile edit form open
+    editingAnswers: false,
+    manage: null,    // organiser fixing something: { type: "entry" | "person", id }
+    search: ""       // organiser's participant search
   };
+  // Every screen has an address, so the phone's back button works:
+  // #/  #/contest/<id>  #/organiser  #/manage/entry/<n>  #/manage/person/<id>
+  function readAddress() {
+    var hash = location.hash;
+    var contest = hash.match(/^#\/contest\/(.+)$/);
+    var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
+    session.view = /^#\/(organiser|manage)/.test(hash) ? "organiser" : "participant";
+    session.contest = contest ? decodeURIComponent(contest[1]) : null;
+    session.manage = manage ? { type: manage[1], id: decodeURIComponent(manage[2]) } : null;
+    session.editing = session.editingAnswers = false;
+  }
   var app = { config: CONFIG, session: session, store: null };
 
   app.render = function () {
+    if (session.me && !app.store.user(session.me)) session.me = null;   // profile deleted by an organiser
     ["participant", "organiser"].forEach(function (v) {
       var tab = document.getElementById("tab-" + v);
       if (v === session.view) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
     });
-    var name = session.view === "organiser" ? "organiser" : session.me ? "dashboard" : session.newEmail ? "profile" : "signIn";
+    var name = session.view === "organiser"
+        ? (session.manage ? (session.manage.type === "entry" ? "manageEntry" : "managePerson") : "organiser")
+      : session.me ? (session.contest ? "contest" : "dashboard")
+      : session.newEmail ? "profile" : "signIn";
     document.getElementById("app").replaceChildren(
       C.ui.safe(name, function () { return C.views[name](app); }));
   };
@@ -33,13 +53,31 @@
     session.newEmail = user ? null : C.text.email(email);
     app.render();
   };
-  app.signOut = function () { session.me = session.newEmail = null; app.render(); };
+  // The only way to change screen. `replace` swaps the current history entry instead of adding one.
+  app.go = function (hash, replace) {
+    try { history[replace ? "replaceState" : "pushState"]({ inApp: !replace }, "", hash); }
+    catch (e) { console.warn("Address not updated", e); }
+    readAddress();
+    app.render();
+    window.scrollTo(0, 0);
+  };
+  // Back to the previous screen, or to `fallback` if this screen was opened directly.
+  app.back = function (fallback) {
+    if (history.state && history.state.inApp) history.back(); else app.go(fallback, true);
+  };
+  app.openContest = function (id) { app.go("#/contest/" + encodeURIComponent(id)); };
+  app.goHome = function () { app.back("#/"); };
+  function leave() {
+    session.me = session.newEmail = null;
+    app.go(session.view === "organiser" ? "#/organiser" : "#/", true);
+  }
+  app.signOut = leave;
   app.resetData = function (state, message) {
     app.store = C.createStore(CONFIG, state, C.storage.save);
     C.storage.save(state);
-    session.me = session.newEmail = null;
+    session.search = "";
+    leave();
     C.ui.toast(message);
-    app.render();
   };
 
   try {
@@ -47,8 +85,14 @@
     document.getElementById("dates").textContent =
       "Registration " + CONFIG.registrationWindow + ". Event day " + CONFIG.eventDay + ".";
     ["participant", "organiser"].forEach(function (v) {
-      document.getElementById("tab-" + v).addEventListener("click", function () { session.view = v; app.render(); });
+      document.getElementById("tab-" + v).addEventListener("click", function () { app.go(v === "organiser" ? "#/organiser" : "#/"); });
     });
+    window.addEventListener("popstate", function () {
+      readAddress();
+      app.render();
+      window.scrollTo(0, 0);
+    });
+    readAddress();
     app.render();
   } catch (e) {
     console.error(e);

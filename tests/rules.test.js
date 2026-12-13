@@ -43,13 +43,13 @@ test("team: invite, accept, one team per person, size limit", () => {
 
 test("a transaction ID cannot be reused", () => {
   const { s, ids: [a, b] } = setup(2);
-  assert.ok(s.registerSolo(a, "solo", pay("abc12345")).ok);
-  assert.ok(s.registerSolo(b, "solo", pay("ABC12345")).errors.trxId);
+  assert.ok(s.registerSolo(a, "solo", pay("abc12345"), { year: "1st" }).ok);
+  assert.ok(s.registerSolo(b, "solo", pay("ABC12345"), { year: "1st" }).errors.trxId);
 });
 
 test("headcount counts a person once across segments", () => {
   const { s, ids: [a] } = setup(1);
-  const solo = s.registerSolo(a, "solo", pay("TRX000001")).reg;
+  const solo = s.registerSolo(a, "solo", pay("TRX000001"), { year: "1st" }).reg;
   s.registerTeam(a, "team", { teamName: "Alpha", memberIds: [], payment: pay("TRX000002") });
   assert.strictEqual(s.stats().expected, 1);
   assert.strictEqual(s.stats().confirmed, 0);
@@ -59,7 +59,7 @@ test("headcount counts a person once across segments", () => {
 
 test("rejected payment leaves the count and can be resubmitted", () => {
   const { s, ids: [a] } = setup(1);
-  const r = s.registerSolo(a, "solo", pay("TRX000001")).reg;
+  const r = s.registerSolo(a, "solo", pay("TRX000001"), { year: "1st" }).reg;
   s.setPaymentStatus(r.id, "rejected");
   assert.strictEqual(s.stats().expected, 0);
   assert.ok(s.resubmitPayment(a, r.id, pay("TRX000009")).ok);
@@ -93,4 +93,81 @@ test("saved entries for a removed segment do not crash the reports", () => {
   const s = C.createStore(config, state);
   assert.ok(s.csv().includes("Removed segment (solo)"));
   assert.doesNotThrow(() => s.stats());
+});
+
+test("profile edits: name, phone and T-shirt only, phone stays unique", () => {
+  const { s, ids: [a] } = setup(2);
+  assert.ok(s.updateProfile(a, { name: "New Name", phone: "01710000001", tshirt: "L" }).errors.phone);
+  assert.ok(s.updateProfile(a, { name: "New Name", phone: "01710000000", tshirt: "L", studentId: "9" }).ok);
+  assert.strictEqual(s.user(a).name, "New Name");
+  assert.strictEqual(s.user(a).studentId, "210000");
+});
+
+test("required contest answers are checked and kept", () => {
+  const { s, ids: [a] } = setup(1);
+  assert.ok(s.registerSolo(a, "cad", pay("TRX000001"), {}).errors.info_software);
+  assert.ok(s.registerSolo(a, "cad", pay("TRX000001"), { software: "Paint" }).errors.info_software);
+  const r = s.registerSolo(a, "cad", pay("TRX000001"), { software: "AutoCAD" }).reg;
+  assert.ok(s.csv().includes("Software you will use: AutoCAD"));
+  assert.strictEqual(r.info.software, "AutoCAD");
+});
+
+test("status per contest", () => {
+  const { s, ids: [a, b] } = setup(2);
+  assert.strictEqual(s.statusFor(a, "quiz"), null);
+  const t = s.registerTeam(a, "team", { teamName: "Alpha", memberIds: [b], payment: pay("TRX000001") }).reg;
+  assert.strictEqual(s.statusFor(a, "team"), "pending");
+  assert.strictEqual(s.statusFor(b, "team"), "invited");
+  s.respondInvite(b, t.id, true);
+  s.setPaymentStatus(t.id, "verified");
+  assert.strictEqual(s.statusFor(b, "team"), "verified");
+  assert.ok(s.registerTeam(b, "poster", { teamName: "Alpha", memberIds: [], info: { title: "T" }, payment: pay("TRX000002") }).ok,
+    "same team name is fine in another contest");
+});
+
+test("answers: only the registrant, only until the cutoff", () => {
+  const { s, ids: [a, b] } = setup(2);
+  const r = s.registerSolo(a, "cad", pay("TRX000001"), { software: "AutoCAD" }).reg;
+  const before = new Date("2027-02-05T23:00:00+06:00"), after = new Date("2027-02-06T00:30:00+06:00");
+  assert.ok(!s.updateAnswers(b, r.id, { software: "Other" }, before).ok);
+  assert.ok(s.updateAnswers(a, r.id, { software: "" }, before).errors.info_software);
+  assert.ok(s.updateAnswers(a, r.id, { software: "Other" }, before).ok);
+  assert.ok(!s.updateAnswers(a, r.id, { software: "AutoCAD" }, after).ok);
+  assert.strictEqual(r.info.software, "Other");
+});
+
+test("organiser edits keep the duplicate rules", () => {
+  const { s, ids: [a, b] } = setup(2);
+  const u = s.user(b);
+  assert.ok(s.adminUpdateProfile(b, { ...u, email: "p0@example.com" }).errors.email);
+  assert.ok(s.adminUpdateProfile(b, { ...u, studentId: "210000" }).errors.studentId);
+  assert.ok(s.adminUpdateProfile(b, { ...u, university: "RUET", studentId: "210000" }).ok);
+  s.registerSolo(a, "quiz", pay("TRX000001"));
+  const r = s.registerSolo(b, "quiz", pay("TRX000002")).reg;
+  s.setPaymentStatus(r.id, "verified");
+  const same = { info: {}, payment: pay("TRX000001") };
+  assert.ok(s.adminUpdateEntry(r.id, same).errors.trxId);
+  assert.ok(s.adminUpdateEntry(r.id, { info: {}, payment: pay("TRX000003") }).ok);
+  assert.strictEqual(r.payment.status, "verified");
+  assert.strictEqual(r.payment.amount, 100);
+});
+
+test("organiser manages a confirmed team", () => {
+  const { s, ids: [a, b, c, d] } = setup(4);
+  const r = s.registerTeam(a, "team", { teamName: "Alpha", memberIds: [b], payment: pay("TRX000001") }).reg;
+  s.respondInvite(b, r.id, true);
+  s.setPaymentStatus(r.id, "verified");
+  assert.ok(!s.adminRemoveMember(r.id, a).ok, "leader cannot be removed");
+  assert.ok(s.adminAddMember(r.id, "3").ok);
+  assert.ok(!s.adminAddMember(r.id, d).ok, "full");
+  assert.ok(s.adminSetLeader(r.id, b).ok);
+  assert.ok(s.adminRemoveMember(r.id, a).ok);
+  assert.strictEqual(s.stats().confirmed, 2);
+  assert.ok(!s.adminDeleteProfile(c).ok, "still in an entry");
+  assert.ok(s.adminDeleteProfile(a).ok);
+  assert.ok(!s.adminMoveEntry(r.id, "quiz").ok, "different type");
+  assert.ok(s.adminMoveEntry(r.id, "showcase").ok);
+  assert.strictEqual(s.statusFor(c, "showcase"), "verified");
+  assert.ok(s.adminDeleteEntry(r.id).ok);
+  assert.strictEqual(s.stats().confirmed, 0);
 });

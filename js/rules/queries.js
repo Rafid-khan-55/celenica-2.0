@@ -37,6 +37,19 @@
         });
       });
     };
+    api.invitesFor = function (userId, segId) {
+      return state.regs.filter(function (r) {
+        return r.segmentId === segId && r.members.some(function (m) {
+          return m.userId === userId && m.status === "invited";
+        });
+      });
+    };
+    // What a person sees next to a contest: verified | pending | rejected | invited | null (not registered).
+    api.statusFor = function (userId, segId) {
+      var r = api.joined(userId, segId);
+      if (r) return r.payment.status;
+      return api.invitesFor(userId, segId).length ? "invited" : null;
+    };
     // Every registration a person is in or invited to.
     api.regsOf = function (userId) {
       return state.regs.filter(function (r) {

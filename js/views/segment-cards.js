@@ -1,4 +1,4 @@
-// The cards on the participant dashboard: invite, sign-up and existing registration.
+// The cards on a contest page: invite, sign-up and existing registration.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -10,6 +10,26 @@
       return h("li", null, h("span", null, u.name + " (" + u.id + ")" + (u.id === r.leaderId ? ", leader" : "")),
         u.id === r.leaderId ? null : C.ui.badge(m.status));
     }));
+  }
+
+  // The leader (or solo participant) can change contest answers until the cutoff date.
+  function answerEditor(app, seg, r) {
+    var h = C.ui.h;
+    if (!(seg.fields || []).length) return null;
+    if (!app.store.canEditAnswers()) return h("p", { class: "hint" }, "To change your answers, contact the organisers.");
+    var close = function () { app.session.editingAnswers = false; };
+    if (!app.session.editingAnswers) {
+      return h("div", null,
+        C.ui.button("Edit answers", function () { app.session.editingAnswers = true; app.render(); }, "quiet small"),
+        h("p", { class: "hint" }, "You can change these until " + C.text.date(app.config.editAnswersUntil) + "."));
+    }
+    return h("div", null,
+      app.form(C.views.infoFields(seg, r.info), "Save answers", function (d) {
+        var res = app.store.updateAnswers(app.session.me, r.id, C.views.infoValues(seg, d));
+        if (res.ok) close();
+        return res;
+      }, "Answers saved"),
+      C.ui.button("Cancel", function () { close(); app.render(); }, "quiet small"));
   }
 
   C.views.inviteCard = function (app, r) {
@@ -26,9 +46,13 @@
     var h = C.ui.h, me = app.session.me, p = r.payment;
     var isLeader = r.leaderId === me;
     var card = h("section", { class: "sheet" },
-      h("div", { class: "row" }, h("h2", null, seg.name), C.ui.badge(p.status)),
+      h("h2", null, "Your registration"),
       r.teamName ? h("h3", null, "Team " + r.teamName) : null,
       r.teamName ? memberList(app, r) : null,
+      app.store.infoText(r) ? h("p", null, app.store.infoText(r)) : null,
+      isLeader ? answerEditor(app, seg, r) : null,
+      p.status === "pending" ? h("p", { class: "hint" }, "The organisers are checking the payment.") : null,
+      p.status === "verified" ? h("p", null, "You are confirmed for this contest.") : null,
       isLeader ? h("p", { class: "hint" }, p.method + " " + C.text.localPhone(p.sender) + ", transaction " + p.trxId + ", ৳" + p.amount) : null);
 
     var openSlot = r.members.filter(function (m) { return m.status !== "declined"; }).length < seg.maxMembers;
@@ -50,8 +74,9 @@
 
   C.views.signupCard = function (app, seg) {
     var h = C.ui.h, me = app.session.me, fields = [];
+    fields.push(C.views.infoFields(seg));
     if (seg.type === "team") {
-      fields.push(C.ui.field("teamName", "Team name"));
+      fields.unshift(C.ui.field("teamName", "Team name"));
       for (var i = 1; i < seg.maxMembers; i++)
         fields.push(C.ui.field("member" + i, "Teammate " + i + " ID (optional)", { placeholder: "CEL-0004" }));
       fields.push(h("p", { class: "error", "data-for": "members" }));
@@ -59,17 +84,15 @@
     fields.push(C.views.paymentFields(app, seg.fee));
 
     var body = app.form(fields, "Register", function (d) {
-      if (seg.type === "solo") return app.store.registerSolo(me, seg.id, d);
+      if (seg.type === "solo") return app.store.registerSolo(me, seg.id, d, C.views.infoValues(seg, d));
       var ids = [];
       for (var i = 1; i < seg.maxMembers; i++) ids.push(d["member" + i]);
-      return app.store.registerTeam(me, seg.id, { teamName: d.teamName, memberIds: ids, payment: d });
+      return app.store.registerTeam(me, seg.id, { teamName: d.teamName, memberIds: ids, payment: d, info: C.views.infoValues(seg, d) });
     }, "Registered. The organisers will check your payment.");
 
     return h("section", { class: "sheet" },
-      h("h2", null, seg.name),
-      h("p", { class: "hint" }, seg.type === "team"
-        ? "Up to " + seg.maxMembers + " people, ৳" + seg.fee + " per team. The leader registers and pays."
-        : "Individual entry, ৳" + seg.fee + "."),
+      h("h2", null, "Register"),
+      seg.type === "team" ? h("p", { class: "hint" }, "The team leader registers and pays once for the team.") : null,
       body);
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

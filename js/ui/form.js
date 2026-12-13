@@ -10,7 +10,10 @@
     if (options) {
       input = h("select", Object.assign({ id: id, name: name }, attrs),
         h("option", { value: "" }, "Choose"),
-        options.map(function (o) { return h("option", { value: o }, o); }));
+        options.map(function (o) {   // text, or {value, label}
+          return h("option", { value: o.value || o }, o.label || o);
+        }));
+      if (attrs && attrs.value) input.value = attrs.value;
     } else input = h("input", Object.assign({ id: id, name: name }, attrs));
     return h("div", null, h("label", { for: id }, label), input, h("p", { class: "error", "data-for": name }));
   };

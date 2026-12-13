@@ -23,6 +23,17 @@
     return h("button", { type: "button", class: cls, onclick: onclick }, label);
   };
 
+  // For actions that cannot be undone: the first press asks, the second does it.
+  C.ui.confirmButton = function (label, onConfirm) {
+    var armed = false;
+    var button = C.ui.button(label, function () {
+      if (armed) return onConfirm();
+      armed = true;
+      button.textContent = "Press again to " + label.toLowerCase();
+    }, "quiet small danger");
+    return button;
+  };
+
   var STATUS_TEXT = { pending: "Payment being checked", verified: "Confirmed", rejected: "Payment rejected",
                       accepted: "Joined", invited: "Invited", declined: "Declined" };
   C.ui.badge = function (status) { return h("span", { class: "status " + status }, STATUS_TEXT[status]); };

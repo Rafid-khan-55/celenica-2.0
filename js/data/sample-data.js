@@ -20,13 +20,18 @@
     var team = config.segments.find(function (x) { return x.type === "team"; });
     var verify = function (result) { if (result && result.ok) s.setPaymentStatus(result.reg.id, "verified"); };
 
-    var first = solo && s.registerSolo(a, solo.id, pay("DEMO0000A1", "01700000001"));
+    var answers = function (seg) {
+      var info = {};
+      (seg.fields || []).forEach(function (f) { info[f.id] = f.options ? f.options[0] : "Sample answer"; });
+      return info;
+    };
+    var first = solo && s.registerSolo(a, solo.id, pay("DEMO0000A1", "01700000001"), answers(solo));
     var t1 = team && s.registerTeam(a, team.id, { teamName: "Null Pointers",
-      memberIds: [b, c].slice(0, team.maxMembers - 1), payment: pay("DEMO0000T1", "01700000001") });
+      memberIds: [b, c].slice(0, team.maxMembers - 1), info: answers(team), payment: pay("DEMO0000T1", "01700000001") });
     if (t1 && t1.ok) [b, c].forEach(function (id) { s.respondInvite(id, t1.reg.id, true); });
-    if (solo) s.registerSolo(b, solo.id, pay("DEMO0000B1", "01700000002"));
+    if (solo) s.registerSolo(b, solo.id, pay("DEMO0000B1", "01700000002"), answers(solo));
     if (team) s.registerTeam(d, team.id, { teamName: "Heat Sink",
-      memberIds: [e].slice(0, team.maxMembers - 1), payment: pay("DEMO0000T2", "01700000004") });
+      memberIds: [e].slice(0, team.maxMembers - 1), info: answers(team), payment: pay("DEMO0000T2", "01700000004") });
     verify(first);
     verify(t1);
     return s.state;

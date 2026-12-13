@@ -19,8 +19,8 @@
 
   function segments(app) {
     var h = C.ui.h, s = app.store.stats();
-    return h("section", { class: "sheet" }, h("h2", null, "Segments"),
-      C.ui.table(["Segment", "Entries", "People"], s.segments.map(function (x) { return [x.name, x.entries, x.people]; })),
+    return h("section", { class: "sheet" }, h("h2", null, "Contests"),
+      C.ui.table(["Contest", "Entries", "People"], s.segments.map(function (x) { return [x.name, x.entries, x.people]; })),
       h("p", null, "Money confirmed ৳" + s.money.verified + ", waiting to be checked ৳" + s.money.pending + "."));
   }
 
@@ -34,12 +34,14 @@
         return C.ui.button(label, function () { app.run(store.setPaymentStatus(r.id, status), msg); }, cls);
       };
       return [
-        store.segment(r.segmentId).name + (r.teamName ? ", " + r.teamName : ""),
+        [h("div", null, store.segment(r.segmentId).name + (r.teamName ? ", " + r.teamName : "")),
+          h("div", { class: "hint" }, store.infoText(r))],
         store.user(r.leaderId).name + " (" + r.leaderId + ")",
         p.method + " " + C.text.localPhone(p.sender), p.trxId, "৳" + p.amount, C.ui.badge(p.status),
         h("div", { class: "row" }, p.status === "pending"
           ? [set("verified", "Confirm", "Payment confirmed", "small"), set("rejected", "Reject", "Payment rejected", "quiet small")]
-          : set("pending", "Undo", "Moved back to checking", "quiet small"))
+          : set("pending", "Undo", "Moved back to checking", "quiet small"),
+          C.ui.button("Manage", function () { app.go("#/manage/entry/" + r.id); }, "quiet small"))
       ];
     });
     return h("section", { class: "sheet" }, h("h2", null, "Payments"),
@@ -55,6 +57,31 @@
     return h("section", { class: "sheet" }, h("h2", null, "Possible duplicates"),
       h("p", { class: "hint" }, "Same name and university on two IDs. They may be two different people, so check ID cards."),
       C.ui.table(["Name", "University", "IDs"], rows, "Nothing to check."));
+  }
+
+  var SHOWN = 10;
+  // Search redraws only its own list, so the typing cursor stays in the box.
+  function participants(app) {
+    var h = C.ui.h;
+    var list = h("div");
+    function show() {
+      var q = app.session.search.trim().toLowerCase();
+      var found = app.store.state.users.filter(function (u) {
+        return !q || [u.id, u.name, u.email, C.text.localPhone(u.phone).replace("-", ""), u.university, u.studentId]
+          .join(" ").toLowerCase().indexOf(q) >= 0;
+      });
+      list.replaceChildren(
+        C.ui.table(["ID", "Name", "University", ""], found.slice(0, SHOWN).map(function (u) {
+          return [u.id, u.name, u.university,
+            C.ui.button("Manage", function () { app.go("#/manage/person/" + u.id); }, "quiet small")];
+        }), "No one matches."),
+        found.length > SHOWN ? h("p", { class: "hint" }, "Showing " + SHOWN + " of " + found.length + ". Search to find others.") : "");
+    }
+    show();
+    return h("section", { class: "sheet" }, h("h2", null, "Participants"),
+      C.ui.field("search", "Find by name, ID, phone, email or student ID",
+        { type: "search", value: app.session.search, oninput: function (e) { app.session.search = e.target.value; show(); } }),
+      list);
   }
 
   function download(app) {
@@ -82,6 +109,7 @@
       part("headcount", headline),
       h("div", { class: "grid2" }, part("T-shirt", tshirts), part("segment totals", segments)),
       part("payments", payments),
+      part("participants", participants),
       part("duplicates", duplicates),
       part("data buttons", actions));
   };

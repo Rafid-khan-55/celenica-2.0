@@ -49,14 +49,16 @@
         if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;   // stop spreadsheet formula injection
         return '"' + v.replace(/"/g, '""') + '"';
       };
-      var rows = [["ID", "Name", "Email", "Phone", "University", "Student ID", "T-shirt", "Segments"]];
+      var rows = [["ID", "Name", "Email", "Phone", "University", "Student ID", "T-shirt", "Contests", "Contest details"]];
       state.users.forEach(function (u) {
-        var segs = state.regs.filter(function (r) {
+        var mine = state.regs.filter(function (r) {
           return r.members.some(function (m) { return m.userId === u.id && m.status === "accepted"; });
-        }).map(function (r) {
+        });
+        var segs = mine.map(function (r) {
           return api.segment(r.segmentId).name + (r.teamName ? " / " + r.teamName : "") + " (" + r.payment.status + ")";
         }).join("; ");
-        rows.push([u.id, u.name, u.email, C.text.localPhone(u.phone), u.university, u.studentId, u.tshirt, segs]);
+        rows.push([u.id, u.name, u.email, C.text.localPhone(u.phone), u.university, u.studentId, u.tshirt, segs,
+          mine.map(api.infoText).filter(Boolean).join("; ")]);
       });
       return rows.map(function (r) { return r.map(cell).join(","); }).join("\r\n");
     };

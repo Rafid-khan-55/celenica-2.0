@@ -7,20 +7,20 @@
     function inviteProblem(leaderId, memberId, segId) {
       if (memberId === leaderId) return "You are already in the team. Add only your teammates.";
       if (!api.user(memberId)) return memberId + " does not exist. Ask your teammate to sign up first.";
-      if (api.joined(memberId, segId)) return memberId + " is already in a team.";
+      if (api.joined(memberId, segId)) return memberId + " is already in a team for this contest.";
       return null;
     }
 
     api.registerTeam = function (leaderId, segId, input) {
       var seg = api.segment(segId);
       if (!api.user(leaderId) || seg.type !== "team") return C.result.message("Unknown participant or segment.");
-      if (api.joined(leaderId, segId)) return C.result.message("You are already in a team.");
+      if (api.joined(leaderId, segId)) return C.result.message("You are already in a team for this contest.");
       var errors = {};
       var teamName = C.text.collapse(input.teamName);
       if (teamName.length < 2) errors.teamName = "Enter a team name.";
       else if (state.regs.some(function (r) {
-        return r.teamName && r.teamName.toLowerCase() === teamName.toLowerCase();
-      })) errors.teamName = "Another team already has this name.";
+        return r.segmentId === segId && r.teamName && r.teamName.toLowerCase() === teamName.toLowerCase();
+      })) errors.teamName = "Another team in this contest already has this name.";
 
       var ids = (input.memberIds || []).map(api.normId).filter(Boolean);
       var problem = null;
@@ -29,15 +29,16 @@
       else ids.some(function (id) { problem = inviteProblem(leaderId, id, segId); return problem; });
       if (problem) errors.members = problem;
 
+      var details = api.checkInfo(seg, input.info);
       var pay = api.checkPayment(input.payment);
-      Object.assign(errors, pay.errors);
+      Object.assign(errors, details.errors, pay.errors);
       if (Object.keys(errors).length) return C.result.fields(errors);
 
       pay.value.amount = seg.fee;
       var members = [{ userId: leaderId, status: "accepted" }].concat(
         ids.map(function (id) { return { userId: id, status: "invited" }; }));
       var r = { id: state.nextReg++, segmentId: segId, leaderId: leaderId, teamName: teamName,
-                members: members, payment: pay.value };
+                members: members, payment: pay.value, info: details.value };
       state.regs.push(r);
       ctx.changed();
       return C.result.ok({ reg: r });
@@ -62,7 +63,7 @@
       var r = api.reg(regId);
       var m = r && r.members.find(function (x) { return x.userId === userId && x.status === "invited"; });
       if (!m) return C.result.message("This invitation is no longer open.");
-      if (accept && api.joined(userId, r.segmentId)) return C.result.message("You are already in a team.");
+      if (accept && api.joined(userId, r.segmentId)) return C.result.message("You are already in a team for this contest.");
       m.status = accept ? "accepted" : "declined";
       ctx.changed();
       return C.result.ok();

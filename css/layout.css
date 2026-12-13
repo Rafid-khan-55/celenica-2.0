@@ -9,6 +9,7 @@ nav button[aria-current="page"] { background: var(--marigold); border-color: var
 main { max-width: 1072px; margin: 0 auto; padding: 28px 16px 64px; }
 
 .narrow { max-width: 480px; margin: 0 auto; }
+.page { max-width: 640px; margin: 0 auto; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .stack > * + * { margin-top: 18px; }
 .dash { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
