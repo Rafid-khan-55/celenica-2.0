@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 dropdb --if-exists celenica_test
 createdb celenica_test
-for f in fake-supabase.sql ../1-setup.sql ../2-placeholder-data.sql ../4-random-ids.sql ../5-reference-codes.sql tests.sql; do
+for f in fake-supabase.sql ../1-setup.sql ../2-placeholder-data.sql ../4-random-ids.sql ../5-reference-codes.sql ../6-submissions.sql tests.sql; do
   psql -q -v ON_ERROR_STOP=1 -d celenica_test -f "$f"
 done
 dropdb celenica_test

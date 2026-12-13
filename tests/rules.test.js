@@ -201,3 +201,15 @@ test("a reference code is optional, cleaned, kept on resubmit and listed", () =>
   assert.strictEqual(rows.length, 2);
   assert.deepStrictEqual([rows[1][0], rows[1][3], rows[1][8]], ["AMB07", ids[0], "Being checked"]);
 });
+
+test("the file form link is only for the confirmed registrant, until it closes", () => {
+  const { s, ids } = setup(2);
+  assert.ok(s.registerSolo(ids[0], "solo", pay("TRX000001"), { year: "1st" }).ok);
+  const r = s.state.regs[0];
+  const before = new Date("2027-01-10"), after = new Date("2027-02-07");
+  assert.strictEqual(s.submissionFor(ids[0], r, before), null);
+  s.setPaymentStatus(r.id, "verified");
+  assert.strictEqual(s.submissionFor(ids[0], r, before).url, "https://example.com/upload?id=" + ids[0]);
+  assert.strictEqual(s.submissionFor(ids[1], r, before), null);
+  assert.strictEqual(s.submissionFor(ids[0], r, after), null);
+});

@@ -20,3 +20,6 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 [hidden] { display: none !important; }
 button:disabled { opacity: .6; cursor: default; }
+a.button { display: inline-block; background: var(--cobalt); color: #fff; border-radius: 6px; padding: 9px 16px;
+  font-weight: 700; text-decoration: none; }
+.submit-file { margin: 14px 0; }

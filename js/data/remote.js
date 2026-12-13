@@ -40,6 +40,7 @@
       });
       var p = e.payment;
       return { id: e.id, segmentId: e.contest, leaderId: leader.id, teamName: e.team_name, info: e.info, refCode: e.ref_code || "",
+               submit: e.submit_url ? { url: e.submit_url, closes: e.submit_until } : null,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
                payment: { status: p.status, method: p.method, sender: p.sender, trxId: p.trx_id, amount: p.amount } };
     });

@@ -16,6 +16,14 @@
       });
       return { errors: errors, value: value };
     };
+    // The link for sending files, or null. Only the person who registered, only once confirmed, only until it closes.
+    api.submissionFor = function (userId, reg, now) {
+      if (reg.leaderId !== userId || reg.payment.status !== "verified") return null;
+      var s = reg.submit || api.segment(reg.segmentId).submit;
+      if (!s || !/^https:\/\//.test(s.url)) return null;
+      if (s.closes && (now || new Date()) > new Date(s.closes)) return null;
+      return { url: s.url.replace(/CELID/g, encodeURIComponent(userId)), closes: s.closes || null };
+    };
     // Participants may change answers up to the end of config.editAnswersUntil (Dhaka time).
     api.canEditAnswers = function (now) {
       var last = ctx.config.editAnswersUntil;

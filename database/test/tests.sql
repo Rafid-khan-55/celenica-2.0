@@ -155,3 +155,15 @@ select t.ok(my_page() #>> '{entries,0,ref_code}' = 'AMB07', 'reference code is c
 select t.fails($q$select admin_update_entry_with_code(1,null,'{}','bKash','01711000099','TRXREF00002','X')$q$, 'do not have access', 'participants cannot change codes afterwards');
 select t.as('admin@x.com');
 select t.ok((select e ->> 'ref_code' from jsonb_array_elements(admin_data() -> 'entries') e where e ->> 'pay_trx' = 'TRXREF00001') = 'AMB07', 'admin sees the code');
+
+-- submission form links
+reset role;
+insert into app.submissions (contest_id, form_url) values ('quiz', 'https://forms.example/CELID');
+set role anon; select t.as(null);
+select t.ok(position('forms.example' in public_info()::text) = 0, 'visitors never see form links');
+reset role; set role authenticated; select t.as('z@x.com');
+select t.ok(my_page() #>> '{entries,0,submit_url}' is null, 'no form link before the payment is confirmed');
+reset role; update app.entries set pay_status = 'verified' where pay_trx = 'TRXREF00001';
+set role authenticated; select t.as('z@x.com');
+select t.ok(my_page() #>> '{entries,0,submit_url}' = 'https://forms.example/CELID', 'confirmed leader gets the form link');
+select t.fails('select * from app.submissions', 'permission denied', 'participants cannot read the link table');

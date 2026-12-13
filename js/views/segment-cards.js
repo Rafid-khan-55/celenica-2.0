@@ -12,6 +12,18 @@
     }));
   }
 
+  // Button to the contest's Google Form, for files.
+  function submission(app, r) {
+    var h = C.ui.h, s = app.store.submissionFor(app.session.me, r);
+    if (!s) return null;
+    var until = s.closes && new Date(s.closes).toLocaleString("en-GB",
+      { timeZone: "Asia/Dhaka", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true });
+    return h("div", { class: "submit-file" },
+      h("a", { class: "button", href: s.url, target: "_blank", rel: "noopener" }, "Submit your file"),
+      h("p", { class: "hint" }, "Opens a Google Form. Use the same Google account you signed in with here, and do not change the ID." +
+        (until ? " Closes " + until + "." : "")));
+  }
+
   // The leader (or solo participant) can change contest answers until the cutoff date.
   function answerEditor(app, seg, r) {
     var h = C.ui.h;
@@ -54,6 +66,7 @@
       isLeader ? answerEditor(app, seg, r) : null,
       p.status === "pending" ? h("p", { class: "hint" }, "The organisers are checking the payment.") : null,
       p.status === "verified" ? h("p", null, "You are confirmed for this contest.") : null,
+      submission(app, r),
       isLeader ? h("p", { class: "hint" }, p.method + " " + C.text.localPhone(p.sender) + ", transaction " + p.trxId + ", ৳" + p.amount) : null,
       isLeader && r.refCode ? h("p", { class: "hint" }, "Reference code: " + r.refCode) : null);
 

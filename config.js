@@ -21,7 +21,10 @@ var CONFIG = {
       date: "19 February 2027, 10:00 AM", venue: "Demo room 101",
       about: "An individual problem solving round. Placeholder description for the demo.",
       rules: ["90 minutes", "No phones or outside help", "Bring your student ID card"],
-      fields: [{ id: "year", label: "Year of study", required: true, options: ["1st", "2nd", "3rd", "4th"] }] },
+      fields: [{ id: "year", label: "Year of study", required: true, options: ["1st", "2nd", "3rd", "4th"] }],
+      // Shows "Submit your file" to a confirmed participant. CELID is replaced with their ID.
+      // On the live site this comes from the table app.submissions instead.
+      submit: { url: "https://example.com/upload?id=CELID", closes: "2027-02-05T23:59:59+06:00" } },
     { id: "team", name: "Team Challenge", type: "team", fee: 500, maxMembers: 3,
       date: "19 February 2027, 2:00 PM", venue: "Demo hall",
       about: "Teams solve an open design problem and present it. Placeholder description for the demo.",

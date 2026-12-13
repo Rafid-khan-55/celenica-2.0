@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -217,6 +217,15 @@ with sync_playwright() as p:
     page.fill("[name=trxId]", "TRX00000003")
     page.click("text=Send payment details again")
     check("rejected payment can be resent", see("checking the payment"))
+
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("insert into app.submissions (contest_id, form_url) values ('team', 'https://forms.example/f?entry.1=CELID')")
+    switch("a@x.com")
+    page.wait_for_selector(".pass")
+    my_id = page.inner_text(".pass .code")
+    open_contest("team")
+    check("confirmed leader sees the file button",
+          page.locator("a.button", has_text="Submit your file").get_attribute("href") == "https://forms.example/f?entry.1=" + my_id)
 
     switch("admin@x.com")
     page.set_viewport_size({"width": 1200, "height": 850})
