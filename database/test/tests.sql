@@ -18,6 +18,12 @@ end $$;
 
 insert into app.staff (email, role) values ('admin@x.com', 'admin');
 
+-- IDs are random 5 digit numbers. The rest of this file swaps in counting numbers, so it can name them.
+select t.ok((select bool_and(n between 10000 and 99999) and count(distinct n) > 150
+  from (select app.new_number() as n from generate_series(1, 200)) x), 'new IDs are random 5 digit numbers');
+create sequence t.ids;
+create or replace function app.new_number() returns int language sql as $$ select nextval('t.ids')::int $$;
+
 -- only the intended functions are open to the website
 select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',

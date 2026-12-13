@@ -2,7 +2,7 @@
 Supabase itself is replaced by a small stand-in (FAKE below), so Google sign-in is not tested here.
 Needs PostgreSQL (superuser), `pip install playwright psycopg[binary]`.
 Usage: python tests/e2e_live.py     (set PGHOST / PGPORT / PGUSER if your server is elsewhere)"""
-import json, pathlib, subprocess, sys
+import json, pathlib, re, subprocess, sys
 import psycopg
 from psycopg.types.json import Jsonb
 from playwright.sync_api import sync_playwright
@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -143,7 +143,7 @@ with sync_playwright() as p:
     check("new person is asked for a profile", see("Create your profile"))
     check("universities come from the list only", page.locator("[name=university] option", has_text="Other").count() == 0)
     make_profile("Arif Hasan", "01711000001", "2100001")
-    check("profile gets an ID", see("CEL-0001"))
+    check("profile gets a random 5 digit ID", see("CEL-") and re.search(r"CEL-[1-9]\d{4}\b", page.inner_text(".pass")))
 
     open_contest("solo")
     pay("TRX00000001")

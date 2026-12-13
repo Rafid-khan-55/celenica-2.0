@@ -48,7 +48,8 @@
   }
 
   function fromAdmin(state, d) {
-    state.users = d.profiles.map(profile);
+    // IDs are random, so list people in the order they signed up.
+    state.users = d.profiles.slice().sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(profile);
     state.regs = d.entries.map(function (e) {
       return { id: e.id, segmentId: e.contest_id, leaderId: e.leader, teamName: e.team_name, info: e.info,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
