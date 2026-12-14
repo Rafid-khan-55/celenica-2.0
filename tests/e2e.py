@@ -43,6 +43,15 @@ with sync_playwright() as p:
     def no_sideways_scroll():
         return page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
+    with page.context.expect_page() as popup:
+        page.click("main >> text=how we use your details")
+    note = popup.value
+    note.wait_for_load_state()
+    check("the privacy note opens in its own tab", "Ambassadors and clubs" in note.inner_text("main"))
+    note.set_viewport_size({"width": 380, "height": 800})
+    note.screenshot(path="/tmp/privacy-phone.png", full_page=True)
+    check("the privacy note fits a phone", note.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    note.close()
     sign_in("new@example.com")
     page.fill("[name=name]", "Demo <img src=x onerror=alert(1)>")
     page.fill("[name=phone]", "+880 1700-000001")

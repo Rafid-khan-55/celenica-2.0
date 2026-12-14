@@ -80,3 +80,10 @@ li.payment { flex-wrap: wrap; }
 .ambassador meter { width: 100%; height: 14px; }
 .ambassador button { margin-top: 10px; }
 input.uses { width: 7em; }
+
+/* Privacy note page and the link to it */
+.foot { text-align: center; padding: 0 16px 24px; font-size: 14px; }
+.prose h3 { margin-top: 22px; }
+.prose ul { padding-left: 20px; }
+.prose li { margin: 4px 0; }
+.top a.back { color: #fff; }

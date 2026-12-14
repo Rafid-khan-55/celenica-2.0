@@ -79,6 +79,12 @@
     }));
   };
 
+  // The line shown before anyone gives their details. Opens in a new tab, so typed text is not lost.
+  C.ui.privacyNote = function () {
+    return h("p", { class: "hint" }, "Before you continue, read ",
+      h("a", { href: "privacy.html", target: "_blank", rel: "noopener" }, "how we use your details"), ".");
+  };
+
   C.ui.money = function (n) { return "৳" + Number(n).toLocaleString("en-IN"); };
 
   C.ui.toast = function (msg) {
