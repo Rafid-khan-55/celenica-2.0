@@ -29,7 +29,7 @@ select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',
   'visitors can run public_info and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 32, 'signed-in people get exactly the 32 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 36, 'signed-in people get exactly the 36 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -148,6 +148,8 @@ reset role; update app.contests set seat_limit = null, open = true where id = 'q
 update app.settings set registration_opens = null, registration_closes = null;
 set role authenticated;
 select t.as('z@x.com'); select create_profile('Zara Code', '01711000099', 'SUST', 'Z99', 'M');
+reset role; insert into app.ambassadors (code, profile, token_limit) select 'AMB07', number, 5 from app.profiles where email = 'a@x.com';
+set role authenticated;
 select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01711000099','TRXREF00001','bad code!')$q$, '20 letters', 'a bad reference code is refused');
 select t.ok(jsonb_array_length(my_page() -> 'entries') = 0, 'and nothing is registered');
 select register_with_code('quiz', null, null, '{}', 'bKash', '01711000099', 'TRXREF00001', ' amb 07 ');
@@ -196,3 +198,53 @@ select admin_merge_university('Dhaka Tecnology Instutute', 'Khulna University (K
 reset role;
 select t.ok((select university from app.profiles where email = 'n5@x.com') = 'Khulna University (KU)', 'merge moves the people');
 select t.ok(not exists (select 1 from app.universities where name = 'Dhaka Tecnology Instutute'), 'and removes the wrong name');
+
+-- campus ambassadors
+reset role; update app.contests set seat_limit = null, open = true;
+create temp table ids as select email, app.code(number) as code from app.profiles;
+grant select on ids to authenticated;
+set role authenticated;
+select t.as('n1@x.com');
+select t.fails('select admin_ambassadors()', 'do not have access', 'participants cannot see ambassadors');
+select t.as('admin@x.com');
+select t.ok(admin_add_ambassador((select code from ids where email = 'n1@x.com'), 2, 'duet50') = 'DUET50', 'a chosen code is cleaned');
+select t.ok(admin_add_ambassador((select code from ids where email = 'n5@x.com'), 1, '') ~ '^[A-HJ-NP-Z2-9]{5}$', 'a code is made when none is chosen');
+select t.fails(format('select admin_add_ambassador(%L, 2, %L)', (select code from ids where email = 'n1@x.com'), ''), 'already has a code', 'one code per person');
+select t.as('n1@x.com');
+select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00001','duet50')$q$, 'your own code', 'own code is refused');
+select t.as('n2@x.com');
+select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00002','nosuch')$q$, 'No ambassador', 'an unknown code is refused');
+select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00002','duet50');
+select register_with_code('solo',null,null,'{"year":"1st"}','bKash','01811000002','TRXAMB00003','duet50');
+select t.ok(my_page() ->> 'ambassador' is null and my_page() #>> '{entries,0,has_token}' = 'true', 'the participant sees the money back place');
+select t.as('n3@x.com');
+select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00004','duet50')$q$, 'All places', 'a full code is refused');
+select t.ok(jsonb_array_length(my_page() -> 'entries') = 0, 'and nothing is registered');
+select t.as('n1@x.com');
+select t.ok(my_page() #>> '{ambassador,used}' = '2' and my_page() #>> '{ambassador,limit}' = '2', 'the ambassador sees the counter');
+select t.ok(position('TRXAMB' in my_page()::text) = 0, 'and not who used it');
+select t.as('admin@x.com');
+select set_payment_status((select (e ->> 'id')::int from jsonb_array_elements(admin_data() -> 'entries') e where e ->> 'pay_trx' = 'TRXAMB00002'), 'rejected');
+select t.as('n3@x.com'); select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00004','duet50');
+reset role;
+select t.ok(not (select has_token from app.entries where pay_trx = 'TRXAMB00002') and (select has_token from app.entries where pay_trx = 'TRXAMB00004'), 'a rejected payment frees its place');
+set role authenticated; select t.as('admin@x.com');
+select set_payment_status((select (e ->> 'id')::int from jsonb_array_elements(admin_data() -> 'entries') e where e ->> 'pay_trx' = 'TRXAMB00002'), 'pending');
+reset role;
+select t.ok(not (select has_token from app.entries where pay_trx = 'TRXAMB00002'), 'brought back after the places are gone: no place, no error');
+update app.settings set token_per = 'person';
+select t.ok(app.tokens_used('DUET50', null) = 2, 'per person counts people');
+set role authenticated; select t.as('n2@x.com'); select register_with_code('cad',null,null,'{"software":"Other"}','bKash','01811000002','TRXAMB00005','duet50');
+reset role;
+select t.ok((select has_token from app.entries where pay_trx = 'TRXAMB00005') and app.tokens_used('DUET50', null) = 2, 'per person: the same person uses no extra place');
+update app.settings set token_per = 'entry';
+set role authenticated; select t.as('admin@x.com');
+select t.ok((select a ->> 'used' from jsonb_array_elements(admin_ambassadors()) a where a ->> 'code' = 'DUET50') = '3', 'switching back recounts');
+select admin_update_ambassador('DUET50', 10, false);
+select t.as('n4@x.com');
+select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00006','duet50')$q$, 'switched off', 'a switched off code is refused');
+select t.as('admin@x.com');
+select t.fails($q$select admin_remove_ambassador('DUET50')$q$, 'Switch it off', 'a used code cannot be removed');
+select t.fails(format('select admin_delete_profile(%L)', (select code from ids where email = 'n5@x.com')), 'campus ambassador', 'an ambassador profile is not deleted by mistake');
+select admin_remove_ambassador((select a ->> 'code' from jsonb_array_elements(admin_ambassadors()) a where a ->> 'code' <> 'DUET50' and a ->> 'code' <> 'AMB07'));
+select t.ok(jsonb_array_length(admin_ambassadors()) = 2, 'an unused code can be removed');

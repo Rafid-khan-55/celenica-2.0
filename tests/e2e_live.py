@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -146,6 +146,11 @@ with sync_playwright() as p:
     make_profile("Arif Hasan", "01711000001", "2100001")
     check("profile gets a random 5 digit ID", see("CEL-") and re.search(r"CEL-[1-9]\d{4}\b", page.inner_text(".pass")))
 
+    with psycopg.connect(dbname=DB, autocommit=True) as c:   # an ambassador for the code checks below
+        c.execute("insert into app.profiles (email, name, phone, university, student_id, tshirt) "
+                  "select 'amb@x.com', 'Amb Person', '+8801799999999', name, 'AMB1', 'M' from app.universities where name like '%(BUET)%'")
+        c.execute("insert into app.ambassadors (code, profile, token_limit) "
+                  "select 'AMB07', number, 50 from app.profiles where email = 'amb@x.com'")
     open_contest("solo")
     page.fill("[name=refCode]", "amb 07")
     pay("TRX00000001")
@@ -153,7 +158,7 @@ with sync_playwright() as p:
     page.select_option("[name=info_year]", "2nd")
     page.click("button:text-is('Register')")
     check("solo registration is saved", see("Your registration"))
-    check("reference code is saved and shown", see("Reference code: AMB07"))
+    check("reference code is saved and shown", see("Ambassador code AMB07"))
     page.click("text=Edit answers")
     page.select_option("[name=info_year]", "3rd")
     page.click("text=Save answers")
@@ -254,7 +259,7 @@ with sync_playwright() as p:
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
     page.wait_for_selector(".headline")
-    check("headcount", page.locator(".headline b").all_inner_texts() == ["2", "2", "3"])
+    check("headcount", page.locator(".headline b").all_inner_texts() == ["2", "2", "4"])
     with page.expect_download() as dl:
         page.click("text=Download participants")
     csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
@@ -269,17 +274,24 @@ with sync_playwright() as p:
         c.execute("update app.profiles set name = 'Arif Hasan' where name = 'Arif Changed'")
     page.wait_for_selector(".headline")
     with page.expect_download() as dl:
-        page.click("text=Download reference codes")
+        page.click("text=Download money back list")
     csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
-    check("reference codes download", '"AMB07"' in csv and "Arif Hasan" in csv)
+    check("money back list downloads", '"AMB07"' in csv and "Arif Hasan" in csv)
     page.wait_for_selector(".headline")
+    page.fill("[name=memberId]", nadia)
+    page.fill("[name=uses]", "2")
+    page.fill("[name=code]", "fix 9")
+    page.click("text=Add ambassador")
+    fix = page.locator("[data-code=FIX9]")
+    fix.wait_for(timeout=5000)
+    check("admin adds an ambassador", "Nadia Karim" in fix.inner_text() and "00/02" in fix.inner_text())
     page.locator("tr", has_text="TRX00000002").locator("text=Manage").click()
     page.fill("[name=teamName]", "Renamed")
     page.fill("[name=refCode]", "FIX9")
     page.click("text=Save changes")
     check("admin renames a team", see("Team Renamed"))
     with psycopg.connect(dbname=DB) as c:
-        check("admin fixes a reference code", c.execute("select ref_code from app.entries where team_name = 'Renamed'").fetchone()[0] == "FIX9")
+        check("admin fixes an ambassador code", c.execute("select ref_code from app.entries where team_name = 'Renamed'").fetchone()[0] == "FIX9")
     member = page.locator(f"[data-member={nadia}]")
     member.locator("button", has_text="Remove").click()
     member.locator("button", has_text="Press again").click()
@@ -303,8 +315,53 @@ with sync_playwright() as p:
     page.locator("tr", has_text="money@x.com").locator("button", has_text="Press again").click()
     page.locator("tr", has_text="money@x.com").wait_for(state="detached", timeout=5000)
     check("admin removes the checker", True)
+    fix = page.locator("[data-code=FIX9]")
+    check("a deleted entry frees its place", "00/02" in fix.inner_text())
+    fix.locator("input.uses").fill("1")
+    fix.locator("text=Change places").click()
+    page.locator("[data-code=FIX9]", has_text="00/01").wait_for(timeout=5000)
+    check("admin changes the number of places", True)
+    page.locator("[data-code=FIX9] >> text=Switch off").click()
+    page.locator("[data-code=FIX9]", has_text="Switched off").wait_for(timeout=5000)
+    page.locator("[data-code=FIX9] >> text=Switch on").click()
+    page.locator("[data-code=FIX9] >> text=Switch off").wait_for(timeout=5000)
+    check("admin switches a code off and on", True)
     page.click("button:text-is('Sign out')")
     check("sign out", see("Continue with Google"))
+
+    # a shared link: the code survives sign-in and fills the box
+    page.goto(SITE + "?ref=fix9")
+    page.wait_for_selector("text=Continue with Google")
+    page.goto(SITE)   # Google sends people back without the ?ref part
+    page.wait_for_selector("text=Continue with Google")
+    sign_in("c@x.com")
+    make_profile("Sakib Rahman", "01711000003", "2100003")
+    open_contest("solo")
+    check("shared link fills in the code", page.input_value("[name=refCode]") == "FIX9")
+    page.select_option("[name=info_year]", "1st")
+    pay("TRX00000031")
+    check("the place is shown to the participant", see("A money back place is held for you"))
+
+    switch("d@x.com")
+    make_profile("Mitu Das", "01711000004", "2100004")
+    open_contest("solo")
+    page.select_option("[name=info_year]", "1st")
+    pay("TRX00000032")
+    check("a full code is refused", see("All places on this code are taken"))
+
+    switch("b@x.com")
+    page.wait_for_selector(".ambassador")
+    card = page.inner_text(".ambassador")
+    check("ambassador sees the code and counter", "FIX9" in card and "01/01" in card and "Sakib" not in card)
+    check("ambassador gets a link to share", page.input_value("#share-link") == SITE + "?ref=FIX9")
+    page.set_viewport_size({"width": 380, "height": 800})
+    check("ambassador card fits a phone", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    if os.environ.get("SHOTS"):
+        page.screenshot(path="/tmp/amb-card.png", full_page=True)
+        switch("admin@x.com")
+        page.click("#tab-organiser")
+        page.wait_for_selector("[data-code=FIX9]")
+        page.screenshot(path="/tmp/amb-admin.png", full_page=True)
 
     page.goto(SITE + "?demo")
     check("?demo still opens the demo", see("Or open a sample account"))

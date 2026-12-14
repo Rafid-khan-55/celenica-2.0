@@ -40,11 +40,13 @@
       });
       var p = e.payment;
       return { id: e.id, segmentId: e.contest, leaderId: leader.id, teamName: e.team_name, info: e.info, refCode: e.ref_code || "",
+               hasToken: !!e.has_token,
                submit: e.submit_url ? { url: e.submit_url, closes: e.submit_until } : null,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
                payment: { status: p.status, method: p.method, sender: p.sender, trxId: p.trx_id, amount: p.amount } };
     });
     state.users = Object.keys(users).map(function (k) { return users[k]; });
+    state.myAmbassador = d.ambassador || null;
     return me;
   }
 
@@ -53,6 +55,7 @@
     state.users = d.profiles.slice().sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(profile);
     state.regs = d.entries.map(function (e) {
       return { id: e.id, segmentId: e.contest_id, leaderId: e.leader, teamName: e.team_name, info: e.info, refCode: e.ref_code || "",
+               hasToken: !!e.has_token,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
                payment: { status: e.pay_status, method: e.pay_method, sender: e.pay_sender, trxId: e.pay_trx,
                           amount: e.pay_amount } };
@@ -105,8 +108,10 @@
       if (which !== "organiser") return call("my_page").then(function (d) { return fromMyPage(state, d); });
       if (store.role === "admin") {
         var queue = call("admin_new_universities").catch(function () { return []; });   // missing before 7-universities.sql
-        return Promise.all([call("admin_data"), call("list_staff"), queue]).then(function (r) {
+        var ambassadors = call("admin_ambassadors").catch(function () { return null; });   // missing before 8-ambassadors.sql
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors]).then(function (r) {
           fromAdmin(state, r[0]);
+          state.ambassadorList = r[3];
           store.staff = r[1];
           state.newUnis = r[2];
           return null;
@@ -165,6 +170,18 @@
     };
     store.addStaff = function (email, role) { return change("add_staff", { email: email, role: role }); };
     store.removeStaff = function (email) { return change("remove_staff", { email: email }); };
+
+    store.ambassadorFor = function () { return state.myAmbassador || null; };
+    store.ambassadorList = function () { return state.ambassadorList === undefined ? [] : state.ambassadorList; };
+    store.addAmbassador = function (id, uses, code) {
+      return change("admin_add_ambassador", { member_id: id, uses: Number(uses) || 0, custom: code },
+        function (made) { return { code: made }; });
+    };
+    store.updateAmbassador = function (code, uses, active) {
+      if (uses === "") return C.result.message("Enter a number of places.");
+      return change("admin_update_ambassador", { amb: code, uses: Number(uses), is_active: active });
+    };
+    store.removeAmbassador = function (code) { return change("admin_remove_ambassador", { amb: code }); };
 
     store.newUniversities = function () { return state.newUnis || []; };
     store.approveUniversity = function (name, newName) {

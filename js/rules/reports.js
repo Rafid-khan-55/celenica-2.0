@@ -77,15 +77,25 @@
       return api.toCsv(rows);
     };
 
-    // Registrations that gave a reference code: who to send money back to, one row per registration.
-    api.referenceRows = function () {
-      var rows = [["Reference code", "Contest", "Team", "ID", "Name", "Method", "Paid from", "Amount", "Payment status"]];
-      state.regs.filter(function (r) { return r.refCode; })
-        .sort(function (a, b) { return a.refCode.localeCompare(b.refCode); })
-        .forEach(function (r) {
-          var u = api.user(r.leaderId), p = r.payment;
-          rows.push([r.refCode, api.segment(r.segmentId).name, r.teamName, u.id, u.name, p.method,
-            C.text.localPhone(p.sender), p.amount, PAYMENT[p.status]]);
+    // Everyone who typed a code, plus the ambassadors' own registrations (they get money back without a place).
+    api.moneyBackRows = function () {
+      var list = api.ambassadorList() || [], byCode = {}, byId = {};
+      list.forEach(function (a) { byCode[a.code] = a; byId[a.id] = a; });
+      var rows = [["Ambassador code", "Ambassador ID", "Ambassador name", "Ambassador phone", "Contest", "Team",
+        "ID", "Name", "Method", "Paid from", "Amount", "Payment status", "Money back"]];
+      state.regs.map(function (r) {
+        var own = byId[r.leaderId];
+        // An ambassador's own registration is listed under their own code, unless it holds a place on another's.
+        return { r: r, own: !!own && !r.hasToken, code: own && !r.hasToken ? own.code : r.refCode };
+      }).filter(function (x) { return x.code; })
+        .sort(function (a, b) { return a.code.localeCompare(b.code) || b.own - a.own; })
+        .forEach(function (x) {
+          var r = x.r, a = byCode[x.code] || {}, u = api.user(r.leaderId), p = r.payment;
+          var due = p.status === "verified" ? "Yes" : p.status === "pending" ? "After the payment is confirmed" : "No";
+          if (x.own) due = due === "Yes" ? "Yes, own registration" : due;
+          else if (!r.hasToken) due = "No";
+          rows.push([x.code, a.id || "", a.name || "", a.phone ? C.text.localPhone(a.phone) : "", api.segment(r.segmentId).name, r.teamName,
+            u.id, u.name, p.method, C.text.localPhone(p.sender), p.amount, PAYMENT[p.status], due]);
         });
       return rows;
     };

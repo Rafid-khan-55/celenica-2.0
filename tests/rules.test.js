@@ -189,17 +189,19 @@ test("a contest list has only the chosen columns and the chosen payments", () =>
   assert.strictEqual(s.exportList("", "all", ["id"]).length, 4);   // the third person joined nothing
 });
 
-test("a reference code is optional, cleaned, kept on resubmit and listed", () => {
-  const { s, ids } = setup(2);
+test("an ambassador code is optional, cleaned, kept on resubmit and listed", () => {
+  const { s, ids } = setup(3);
+  assert.ok(s.addAmbassador(ids[2], 5, "amb 07").ok);
   assert.ok(s.registerSolo(ids[0], "solo", Object.assign(pay("TRX000001"), { refCode: "bad code!" }), { year: "1st" }).errors.refCode);
   assert.ok(s.registerSolo(ids[0], "solo", Object.assign(pay("TRX000001"), { refCode: " amb 07 " }), { year: "1st" }).ok);
   assert.ok(s.registerSolo(ids[1], "solo", pay("TRX000002"), { year: "1st" }).ok);
   const entry = s.state.regs[0];
   s.setPaymentStatus(entry.id, "rejected");
   assert.ok(s.resubmitPayment(ids[0], entry.id, pay("TRX000003")).ok);
-  const rows = s.referenceRows();
+  const rows = s.moneyBackRows();
   assert.strictEqual(rows.length, 2);
-  assert.deepStrictEqual([rows[1][0], rows[1][3], rows[1][8]], ["AMB07", ids[0], "Being checked"]);
+  assert.deepStrictEqual([rows[1][0], rows[1][6], rows[1][11], rows[1][12]],
+    ["AMB07", ids[0], "Being checked", "After the payment is confirmed"]);
 });
 
 test("the file form link is only for the confirmed registrant, until it closes", () => {
@@ -240,4 +242,59 @@ test("a typed name finds the listed one, and a wrong name can be merged", () => 
   assert.ok(!s.mergeUniversity(b.user.university, buet).ok);   // same student ID
   assert.ok(s.mergeUniversity(b.user.university, "Khulna University (KU)").ok);
   assert.strictEqual(s.user(b.user.id).university, "Khulna University (KU)");
+});
+
+const code = (trx, refCode) => Object.assign(pay(trx), { refCode });
+const solo = (s, id, trx, refCode) => s.registerSolo(id, "solo", code(trx, refCode), { year: "1st" });
+
+test("a code has limited places, freed by a rejected payment", () => {
+  const { s, ids } = setup(4);
+  assert.ok(s.addAmbassador(ids[0], 1, "DUET50").ok);
+  assert.ok(solo(s, ids[0], "TRX000001", "DUET50").errors.refCode, "own code");
+  assert.ok(solo(s, ids[1], "TRX000001", "NOPE1").errors.refCode, "unknown code");
+  assert.ok(solo(s, ids[1], "TRX000001", "duet50").ok);
+  assert.match(solo(s, ids[2], "TRX000002", "DUET50").errors.refCode, /taken/);
+  assert.ok(!s.joined(ids[2], "solo"));
+  assert.deepStrictEqual(s.ambassadorFor(ids[0]), { code: "DUET50", limit: 1, active: true, used: 1 });
+  const first = s.state.regs[0];
+  s.setPaymentStatus(first.id, "rejected");
+  assert.strictEqual(s.ambassadorFor(ids[0]).used, 0);
+  assert.ok(solo(s, ids[2], "TRX000002", "DUET50").ok);
+  s.setPaymentStatus(first.id, "pending");
+  assert.strictEqual(first.hasToken, false, "the place has gone to someone else");
+  assert.strictEqual(s.ambassadorFor(ids[0]).used, 1);
+});
+
+test("places can be counted per registration or per person", () => {
+  for (const [tokenPer, used] of [["entry", 2], ["person", 1]]) {
+    const config = copy(); config.tokenPer = tokenPer;
+    const { s, ids } = setup(3, config);
+    s.addAmbassador(ids[0], 5, "DUET50");
+    assert.ok(solo(s, ids[1], "TRX000001", "DUET50").ok);
+    assert.ok(s.registerTeam(ids[1], "team", { teamName: "Alpha", memberIds: [ids[2]], info: {},
+      payment: code("TRX000002", "DUET50") }).ok);
+    assert.strictEqual(s.ambassadorFor(ids[0]).used, used, tokenPer);
+  }
+});
+
+test("switching off, removing and deleting an ambassador", () => {
+  const { s, ids } = setup(3);
+  assert.ok(/^[A-HJ-NP-Z2-9]{5}$/.test(s.addAmbassador(ids[0], 2, "").code));
+  assert.ok(s.addAmbassador(ids[0], 2, "").errors.memberId);
+  const made = s.ambassadorFor(ids[0]).code;
+  assert.strictEqual(s.adminDeleteProfile(ids[0]).ok, false);
+  s.updateAmbassador(made, 2, false);
+  assert.match(solo(s, ids[1], "TRX000001", made).errors.refCode, /switched off/);
+  s.updateAmbassador(made, 2, true);
+  assert.ok(solo(s, ids[1], "TRX000001", made).ok);
+  assert.strictEqual(s.removeAmbassador(made).ok, false);
+});
+
+test("the ambassador's own registration is on the money back list without using a place", () => {
+  const { s, ids } = setup(2);
+  s.addAmbassador(ids[0], 5, "DUET50");
+  assert.ok(solo(s, ids[0], "TRX000001", "").ok);
+  s.setPaymentStatus(s.state.regs[0].id, "verified");
+  assert.strictEqual(s.moneyBackRows()[1][12], "Yes, own registration");
+  assert.strictEqual(s.ambassadorFor(ids[0]).used, 0);
 });

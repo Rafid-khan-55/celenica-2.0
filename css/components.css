@@ -70,5 +70,13 @@ li.payment { flex-wrap: wrap; }
 .choices button.missing { color: var(--cobalt); font-weight: 700; }
 
 /* A university waiting for approval */
-.newuni { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.newuni, .amb-row { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
 .newuni > button { margin-top: 10px; }
+
+/* The ambassador's code and counter */
+.amb-code { font: 800 34px/1.2 var(--display); color: var(--cobalt); letter-spacing: .04em; overflow-wrap: anywhere; }
+.amb-count { margin: 6px 0 2px; }
+.amb-count b { font: 800 28px/1 var(--display); }
+.ambassador meter { width: 100%; height: 14px; }
+.ambassador button { margin-top: 10px; }
+input.uses { width: 7em; }

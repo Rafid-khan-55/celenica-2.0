@@ -27,6 +27,9 @@
   var live = !!(CONFIG.server && CONFIG.server.url) && /^https?:$/.test(location.protocol) &&
     !/[?&]demo\b/.test(location.search);
   var app = { config: CONFIG, session: session, store: null, live: live };
+  // An ambassador's link is ...?ref=CODE. Keep the code: Google sign-in drops it from the address.
+  var shared = location.search.match(/[?&]ref=([A-Za-z0-9_-]{3,20})(&|$)/);
+  if (shared) try { localStorage.setItem("celenica2-ref", shared[1].toUpperCase()); } catch (e) { /* storage blocked */ }
   var loading = live, problem = null, loads = 0;
 
   function notice(text, button) {

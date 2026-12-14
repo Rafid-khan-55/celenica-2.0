@@ -5,7 +5,8 @@
     var state = ctx.state, api = ctx.api;
 
     // ownRegId: a registration may reuse its own transaction ID when resubmitting.
-    api.checkPayment = function (input, ownRegId) {
+    // codeFor: who is typing an ambassador code; leave out when the code is not being changed.
+    api.checkPayment = function (input, ownRegId, codeFor) {
       var errors = {};
       var method = input && input.method;
       var sender = C.text.phone(input && input.sender);
@@ -15,9 +16,14 @@
       if (!/^[A-Z0-9]{8,12}$/.test(trxId)) errors.trxId = "Transaction ID is 8 to 12 letters and digits.";
       else if (state.regs.some(function (r) { return r.id !== ownRegId && r.payment.trxId === trxId; }))
         errors.trxId = "This transaction ID has already been submitted.";
-      // Optional code for money back later. It belongs to the registration, not to one payment attempt.
+      // Optional ambassador code for money back later. It belongs to the registration, not to one payment attempt.
       var refCode = C.text.refCode(input && input.refCode);
       if (!/^[A-Z0-9_-]{0,20}$/.test(refCode)) errors.refCode = "Use up to 20 letters and digits.";
+      else if (refCode && codeFor) {
+        var own = ownRegId && api.reg(ownRegId);
+        var problem = api.codeProblem(refCode, codeFor, ownRegId, !!own && own.payment.status === "rejected");
+        if (problem) errors.refCode = problem;
+      }
       return { errors: errors, refCode: refCode, value: { method: method, sender: sender, trxId: trxId, status: "pending" } };
     };
 
@@ -29,6 +35,7 @@
       if (Object.keys(pay.errors).length) return C.result.fields(pay.errors);
       pay.value.amount = r.payment.amount;
       r.payment = pay.value;
+      api.holdToken(r);
       ctx.changed();
       return C.result.ok();
     };
@@ -37,7 +44,10 @@
     api.setPaymentStatus = function (regId, status) {
       var r = api.reg(regId);
       if (!r || ["pending", "verified", "rejected"].indexOf(status) < 0) return C.result.message("Unknown payment.");
+      var revived = r.payment.status === "rejected" && status !== "rejected";
       r.payment.status = status;
+      if (status === "rejected") r.hasToken = false;
+      else if (revived) api.holdToken(r);
       ctx.changed();
       return C.result.ok();
     };

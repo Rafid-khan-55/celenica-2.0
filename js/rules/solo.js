@@ -9,12 +9,13 @@
       if (!api.user(userId) || seg.type !== "solo") return C.result.message("Unknown participant or segment.");
       if (api.joined(userId, segId)) return C.result.message("You are already registered for " + seg.name + ".");
       var details = api.checkInfo(seg, info);
-      var pay = api.checkPayment(payment);
+      var pay = api.checkPayment(payment, null, userId);
       var errors = Object.assign({}, details.errors, pay.errors);
       if (Object.keys(errors).length) return C.result.fields(errors);
       pay.value.amount = seg.fee;
       var r = { id: state.nextReg++, segmentId: segId, leaderId: userId, teamName: null,
                 members: [{ userId: userId, status: "accepted" }], payment: pay.value, info: details.value, refCode: pay.refCode };
+      api.holdToken(r);
       state.regs.push(r);
       ctx.changed();
       return C.result.ok({ reg: r });

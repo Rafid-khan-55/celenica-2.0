@@ -4,6 +4,9 @@ var CONFIG = {
   registrationWindow: "1 January to 31 January 2027",
   eventDay: "19 February 2027",
   editAnswersUntil: "2027-02-05",   // last day people can change their contest answers (YYYY-MM-DD)
+  // Ambassador codes, demo only (the live site reads app.settings.token_per):
+  // "entry" = every contest registration takes one place, "person" = one place covers all of a person's.
+  tokenPer: "entry",
   // The real database. Both values are meant to be public. NEVER put a "secret" or "service_role" key here.
   // On the live site, contests, universities, dates and the payment number come from the database
   // (Supabase table editor, schema "app"), and the matching values below are used only by the offline demo.

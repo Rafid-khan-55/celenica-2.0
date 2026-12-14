@@ -30,7 +30,7 @@
       if (problem) errors.members = problem;
 
       var details = api.checkInfo(seg, input.info);
-      var pay = api.checkPayment(input.payment);
+      var pay = api.checkPayment(input.payment, null, leaderId);
       Object.assign(errors, details.errors, pay.errors);
       if (Object.keys(errors).length) return C.result.fields(errors);
 
@@ -39,6 +39,7 @@
         ids.map(function (id) { return { userId: id, status: "invited" }; }));
       var r = { id: state.nextReg++, segmentId: segId, leaderId: leaderId, teamName: teamName,
                 members: members, payment: pay.value, info: details.value, refCode: pay.refCode };
+      api.holdToken(r);
       state.regs.push(r);
       ctx.changed();
       return C.result.ok({ reg: r });

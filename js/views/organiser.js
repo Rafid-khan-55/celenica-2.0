@@ -36,7 +36,7 @@
       return [
         [h("div", null, store.segment(r.segmentId).name + (r.teamName ? ", " + r.teamName : "")),
           h("div", { class: "hint" }, store.infoText(r)),
-          r.refCode ? h("div", { class: "hint" }, "Reference code: " + r.refCode) : null],
+          r.refCode ? h("div", { class: "hint" }, "Code " + r.refCode + (r.hasToken ? ", money back" : ", no money back")) : null],
         store.user(r.leaderId).name + " (" + r.leaderId + ")",
         p.method + " " + C.text.localPhone(p.sender), p.trxId, "৳" + p.amount, C.ui.badge(p.status),
         h("div", { class: "row" }, p.status === "pending"
@@ -89,20 +89,20 @@
     C.views.downloadCsv(app, "celenica-participants.csv", function () { return app.store.csv(); });
   }
 
-  function codes(app) {
-    C.views.downloadCsv(app, "celenica-reference-codes.csv", function () { return app.store.toCsv(app.store.referenceRows()); });
+  function moneyBack(app) {
+    C.views.downloadCsv(app, "celenica-money-back.csv", function () { return app.store.toCsv(app.store.moneyBackRows()); });
   }
 
   function actions(app) {
     var h = C.ui.h;
     if (app.live) return h("div", { class: "row" },
       C.ui.button("Download participants (CSV)", function () { download(app); }),
-      C.ui.button("Download reference codes (CSV)", function () { codes(app); }, "quiet"),
+      C.ui.button("Download money back list (CSV)", function () { moneyBack(app); }, "quiet"),
       C.ui.button("Refresh", app.refresh, "quiet"),
       C.ui.button("Sign out", app.signOut, "quiet"));
     return h("div", { class: "row" },
       C.ui.button("Download participants (CSV)", function () { download(app); }),
-      C.ui.button("Download reference codes (CSV)", function () { codes(app); }, "quiet"),
+      C.ui.button("Download money back list (CSV)", function () { moneyBack(app); }, "quiet"),
       C.ui.button("Reload sample data", function () { app.resetData(C.sampleState(app.config), "Sample data loaded"); }, "quiet"),
       C.ui.button("Start empty", function () { app.resetData(C.emptyState(), "All demo data cleared"); }, "quiet"));
   }
@@ -116,6 +116,7 @@
       h("div", { class: "grid2" }, part("T-shirt", tshirts), part("segment totals", segments)),
       part("new universities", C.views.newUniversities),
       part("payments", payments),
+      part("campus ambassadors", C.views.ambassadors),
       part("participants", participants),
       part("list maker", C.views.exportList),
       part("duplicates", duplicates),

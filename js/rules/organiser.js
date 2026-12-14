@@ -28,12 +28,13 @@
         else if (nameTaken(teamName, r.segmentId, r.id)) errors.teamName = "Another team in this contest already has this name.";
       }
       var details = api.checkInfo(seg, input.info, true);
-      var pay = api.checkPayment(input.payment, r.id);
+      var newCode = input.payment.refCode !== undefined && C.text.refCode(input.payment.refCode) !== (r.refCode || "");
+      var pay = api.checkPayment(input.payment, r.id, newCode ? r.leaderId : null);
       Object.assign(errors, details.errors, pay.errors);
       if (Object.keys(errors).length) return C.result.fields(errors);
       r.teamName = teamName;
       r.info = details.value;
-      if (input.payment.refCode !== undefined) r.refCode = pay.refCode;
+      if (newCode) { r.refCode = pay.refCode; api.holdToken(r); }
       Object.assign(r.payment, { method: pay.value.method, sender: pay.value.sender, trxId: pay.value.trxId });
       return done();
     };
@@ -95,6 +96,8 @@
     api.adminDeleteProfile = function (userId) {
       var user = api.user(userId);
       if (!user) return C.result.message("Unknown participant.");
+      if (api.isAmbassador(userId))
+        return C.result.message("This person is a campus ambassador. Remove them as ambassador first.");
       var busy = state.regs.some(function (r) {
         return r.leaderId === userId || r.members.some(function (m) { return m.userId === userId && m.status === "accepted"; });
       });

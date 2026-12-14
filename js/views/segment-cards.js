@@ -12,6 +12,13 @@
     }));
   }
 
+  function moneyBack(r) {
+    if (r.payment.status === "rejected") return "Money back is not held while the payment is rejected.";
+    if (!r.hasToken) return "No money back: this code has no place for this registration.";
+    return r.payment.status === "verified" ? "Money back: yes, the organisers will send it later."
+      : "A money back place is held for you. It counts once the payment is confirmed.";
+  }
+
   // Button to the contest's Google Form, for files.
   function submission(app, r) {
     var h = C.ui.h, s = app.store.submissionFor(app.session.me, r);
@@ -68,7 +75,7 @@
       p.status === "verified" ? h("p", null, "You are confirmed for this contest.") : null,
       submission(app, r),
       isLeader ? h("p", { class: "hint" }, p.method + " " + C.text.localPhone(p.sender) + ", transaction " + p.trxId + ", ৳" + p.amount) : null,
-      isLeader && r.refCode ? h("p", { class: "hint" }, "Reference code: " + r.refCode) : null);
+      isLeader && r.refCode ? h("p", { class: "hint" }, "Ambassador code " + r.refCode + ". " + moneyBack(r)) : null);
 
     var openSlot = r.members.filter(function (m) { return m.status !== "declined"; }).length < seg.maxMembers;
     if (isLeader && seg.type === "team" && openSlot) {

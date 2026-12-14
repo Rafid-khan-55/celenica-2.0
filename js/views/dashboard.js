@@ -18,6 +18,7 @@
     return h("div", { class: "dash" },
       h("aside", { class: "stack" },
         safe("participant pass", function () { return pass(u); }),
+        safe("ambassador code", function () { return C.views.ambassadorCard(app); }),
         safe("profile", function () { return C.views.profilePanel(app, u); })),
       safe("contest list", function () { return C.views.contestList(app); }));
   };

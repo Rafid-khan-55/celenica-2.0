@@ -2,7 +2,7 @@
 (function (C) {
   "use strict";
   C.views = C.views || {};
-  // askCode: the optional reference code is asked once, when registering.
+  // askCode: the optional ambassador code is asked once, when registering.
   C.views.paymentFields = function (app, fee, askCode) {
     var h = C.ui.h, field = C.ui.field;
     return h("div", { class: "paybox" },
@@ -12,6 +12,8 @@
       field("method", "Paid with", null, ["bKash", "Nagad"]),
       field("sender", "Number you paid from", { type: "tel", placeholder: "01712345678" }),
       field("trxId", "Transaction ID", { placeholder: "From the confirmation SMS", autocomplete: "off" }),
-      askCode ? field("refCode", "Reference code (optional)", { placeholder: "Only if you were given one", autocomplete: "off" }) : null);
+      askCode ? field("refCode", "Ambassador code (optional)", { value: C.views.savedCode(app),
+        placeholder: "Only if you were given one", autocomplete: "off" }) : null,
+      askCode ? h("p", { class: "hint" }, "A campus ambassador's code gets this fee paid back later, while it has places left.") : null);
   };
 })(globalThis.Celenica = globalThis.Celenica || {});
