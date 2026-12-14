@@ -10,7 +10,8 @@
       var email = text.email(input.email);
       var name = text.collapse(input.name);
       var phone = text.phone(input.phone);
-      var university = text.collapse(input.university);
+      var typed = text.collapse(input.university);
+      var university = api.findUniversity(typed) || typed;
       var studentId = text.studentId(input.studentId);
       var others = state.users.filter(function (u) { return u.id !== selfId; });
 
@@ -21,6 +22,8 @@
       else if (others.some(function (u) { return u.phone === phone; }))
         errors.phone = "This phone number is already used by another ID.";
       if (!university) errors.university = "Choose your university.";
+      else if (!api.findUniversity(university) && university.length < 6)
+        errors.university = "Type the full name of your university.";
       if (!studentId) errors.studentId = "Enter your student ID.";
       else if (university && others.some(function (u) {
         return text.university(u.university) === text.university(university) && u.studentId === studentId;
@@ -34,6 +37,7 @@
       var check = api.checkProfile(input);
       if (Object.keys(check.errors).length) return C.result.fields(check.errors);
       var user = Object.assign({ id: config.idPrefix + String(state.nextUser++).padStart(4, "0") }, check.value);
+      api.queueUniversity(user.university);
       state.users.push(user);
       ctx.changed();
       return C.result.ok({ user: user });
@@ -42,6 +46,7 @@
     function save(user, input) {
       var check = api.checkProfile(input, user.id);
       if (Object.keys(check.errors).length) return C.result.fields(check.errors);
+      api.queueUniversity(check.value.university);
       Object.assign(user, check.value);
       ctx.changed();
       return C.result.ok({ user: user });

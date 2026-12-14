@@ -29,7 +29,7 @@ select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',
   'visitors can run public_info and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 29, 'signed-in people get exactly the 29 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 32, 'signed-in people get exactly the 32 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -48,7 +48,7 @@ select t.as('b@x.com');
 select t.fails($q$select create_profile('Nadia','+8801711000001','BUET','2100002','S')$q$, 'phone number is already', 'one profile per phone');
 select t.fails($q$select create_profile('Nadia','০১৭১১০০০০০১','BUET','2100002','S')$q$, 'phone number is already', 'Bangla digits are the same number');
 select t.fails($q$select create_profile('Nadia','01711000002','BUET','2100001','S')$q$, 'student ID', 'one profile per student ID');
-select t.fails($q$select create_profile('Nadia','01711000002','My own uni','1','S')$q$, 'Choose your university', 'university must be from the list');
+select t.fails($q$select create_profile('Nadia','01711000002','XYZ','1','S')$q$, 'full name of your university', 'a new university needs its full name');
 select create_profile('Nadia Karim', '01711000002', 'BUET', '2100002', 'S');
 select t.as('c@x.com'); select create_profile('Sakib Rahman', '01711000003', 'RUET', '3', 'L');
 select t.as('d@x.com'); select create_profile('Mitu Das', '01711000004', 'SUST', '4', 'XL');
@@ -167,3 +167,32 @@ reset role; update app.entries set pay_status = 'verified' where pay_trx = 'TRXR
 set role authenticated; select t.as('z@x.com');
 select t.ok(my_page() #>> '{entries,0,submit_url}' = 'https://forms.example/CELID', 'confirmed leader gets the form link');
 select t.fails('select * from app.submissions', 'permission denied', 'participants cannot read the link table');
+
+-- universities: not listed, approval queue
+reset role; set role anon; select t.as(null);
+select t.ok(jsonb_array_length(public_info()->'universities') >= 170, 'the full list is there');
+reset role; set role authenticated;
+select t.as('n1@x.com'); select create_profile('New One','01811000001','  hill  tracts test university ','77','M');
+select t.as('n2@x.com'); select create_profile('New Two','01811000002','Hill Tracts Test University','78','M');
+select t.as('n3@x.com'); select create_profile('New Three','01811000003','buet','990001','M');
+select t.ok(my_page() #>> '{profile,university}' = 'Bangladesh University of Engineering & Technology (BUET)', 'a short form finds the listed name');
+select t.as('n4@x.com'); select create_profile('New Four','01811000004','North South University','990002','M');
+select t.ok(my_page() #>> '{profile,university}' = 'North South University (NSU)', 'a name without its short form finds the listed one');
+select t.ok(position('tracts' in lower(public_info()::text)) = 0, 'a new name is not shown to others');
+select t.fails('select admin_new_universities()', 'do not have access', 'participants cannot see the queue');
+reset role;
+select t.ok((select count(*) from app.universities where not approved) = 1, 'two spellings of one new name make one queue item');
+set role authenticated; select t.as('admin@x.com');
+select t.ok(admin_new_universities() #>> '{0,people}' = '2', 'the queue counts people');
+select t.fails($q$select admin_approve_university('hill tracts test university', 'north south university (nsu)')$q$, 'already exists', 'cannot approve a second copy');
+select admin_approve_university('hill tracts test university', 'Hill Tracts Test University');
+select t.ok(position('Hill Tracts Test University' in public_info()::text) > 0, 'an approved name is listed');
+select t.fails($q$select admin_merge_university('Hill Tracts Test University', 'Khulna University (KU)')$q$, 'no longer waiting', 'only waiting names are merged');
+select t.as('n5@x.com'); select create_profile('New Five','01811000005','Dhaka Tecnology Instutute','990001','M');
+select t.as('admin@x.com');
+select t.fails($q$select admin_merge_university('Dhaka Tecnology Instutute', 'Bangladesh University of Engineering & Technology (BUET)')$q$, 'same student ID', 'merge stops at a likely double');
+select t.fails($q$select admin_merge_university('Dhaka Tecnology Instutute', '')$q$, 'Choose which', 'a used name cannot just be removed');
+select admin_merge_university('Dhaka Tecnology Instutute', 'Khulna University (KU)');
+reset role;
+select t.ok((select university from app.profiles where email = 'n5@x.com') = 'Khulna University (KU)', 'merge moves the people');
+select t.ok(not exists (select 1 from app.universities where name = 'Dhaka Tecnology Instutute'), 'and removes the wrong name');

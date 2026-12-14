@@ -114,6 +114,7 @@
       app.live ? null : h("p", { class: "hint" }, "In the real site only organisers can open this page."),
       part("headcount", headline),
       h("div", { class: "grid2" }, part("T-shirt", tshirts), part("segment totals", segments)),
+      part("new universities", C.views.newUniversities),
       part("payments", payments),
       part("participants", participants),
       part("list maker", C.views.exportList),

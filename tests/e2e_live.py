@@ -2,7 +2,7 @@
 Supabase itself is replaced by a small stand-in (FAKE below), so Google sign-in is not tested here.
 Needs PostgreSQL (superuser), `pip install playwright psycopg[binary]`.
 Usage: python tests/e2e_live.py     (set PGHOST / PGPORT / PGUSER if your server is elsewhere)"""
-import json, pathlib, re, subprocess, sys
+import json, os, pathlib, re, subprocess, sys
 import psycopg
 from psycopg.types.json import Jsonb
 from playwright.sync_api import sync_playwright
@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -101,7 +101,7 @@ def switch(email):
 def make_profile(name, phone, sid):
     page.fill("[name=name]", name)
     page.fill("[name=phone]", phone)
-    page.select_option("[name=university]", "BUET")
+    page.fill("[name=university]", "BUET")
     page.fill("[name=studentId]", sid)
     page.select_option("[name=tshirt]", "L")
     page.click("text=Get my Celenica ID")
@@ -141,7 +141,8 @@ with sync_playwright() as p:
 
     sign_in("a@x.com")
     check("new person is asked for a profile", see("Create your profile"))
-    check("universities come from the list only", page.locator("[name=university] option", has_text="Other").count() == 0)
+    page.fill("[name=university]", "military")
+    check("the university box searches the list", page.locator(".choices button", has_text="(MIST)").count() == 1)
     make_profile("Arif Hasan", "01711000001", "2100001")
     check("profile gets a random 5 digit ID", see("CEL-") and re.search(r"CEL-[1-9]\d{4}\b", page.inner_text(".pass")))
 
@@ -193,6 +194,27 @@ with sync_playwright() as p:
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
     check("admin sees the payments", see("TRX00000002"))
+    switch("n@x.com")
+    check("new person for the university check", see("Create your profile"))
+    page.fill("[name=name]", "Nadia Unlisted")
+    page.fill("[name=phone]", "01911000009")
+    page.fill("[name=university]", "Hill Tracts Test")
+    page.click("text=Not listed? Type the full name")
+    page.fill("[name=otherUni]", "Hill Tracts Test Universty")
+    page.fill("[name=studentId]", "5500")
+    page.select_option("[name=tshirt]", "M")
+    page.click("text=Get my Celenica ID")
+    check("an unlisted university signs up at once", see("Hill Tracts Test Universty"))
+
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    check("the organiser sees the new name", see("New universities (1)"))
+    if os.environ.get("SHOTS"):
+        page.locator(".newuni").screenshot(path="/tmp/shot-queue.png")
+    page.fill("[name=approve]", "Hill Tracts Test University")
+    page.click("text=Add to list")
+    check("the name can be approved with its spelling fixed", see("Nothing waiting"))
     page.fill("[name=email]", "money@x.com")
     page.click("text=Give access")
     check("admin adds a checker", see("money@x.com"))
@@ -232,7 +254,7 @@ with sync_playwright() as p:
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
     page.wait_for_selector(".headline")
-    check("headcount", page.locator(".headline b").all_inner_texts() == ["2", "2", "2"])
+    check("headcount", page.locator(".headline b").all_inner_texts() == ["2", "2", "3"])
     with page.expect_download() as dl:
         page.click("text=Download participants")
     csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")

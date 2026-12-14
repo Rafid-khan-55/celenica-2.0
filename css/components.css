@@ -60,3 +60,15 @@ li.payment { flex-wrap: wrap; }
 .ticks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .ticks label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
 .ticks input { width: auto; margin: 0; }
+
+/* Type-to-find list */
+.choices { list-style: none; margin: 4px 0 0; padding: 4px; border: 1.5px solid var(--line); border-radius: 6px; background: #fff; }
+.choices li.hint { padding: 6px 8px; margin: 0; }
+.choices button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink);
+  font-weight: 400; padding: 8px; }
+.choices button:hover, .choices button:focus-visible { background: var(--paper); }
+.choices button.missing { color: var(--cobalt); font-weight: 700; }
+
+/* A university waiting for approval */
+.newuni { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.newuni > button { margin-top: 10px; }

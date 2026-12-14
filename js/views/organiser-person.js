@@ -10,10 +10,14 @@
         field("name", "Full name", { value: u.name }),
         field("email", "Email", { type: "email", value: u.email }),
         field("phone", "Mobile number", { type: "tel", value: C.text.localPhone(u.phone) }),
-        field("university", "University", { value: u.university }),
+        C.ui.picker("university", "University", app.store.universities(), { value: u.university }),
         field("studentId", "Student ID", { value: u.studentId }),
         field("tshirt", "T-shirt size", { value: u.tshirt }, app.config.tshirtSizes)
-      ], "Save changes", function (d) { return app.store.adminUpdateProfile(u.id, d); }, "Profile saved"));
+      ], "Save changes", function (d) {
+        if (d.university !== u.university && d.university && !app.store.findUniversity(d.university, app.store.universities()))
+          return C.result.fields({ university: "Pick a university from the list." });
+        return app.store.adminUpdateProfile(u.id, d);
+      }, "Profile saved"));
   }
 
   function entries(app, u) {

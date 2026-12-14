@@ -103,12 +103,15 @@
       view = which;
       if (!store.email) return Promise.resolve(null);
       if (which !== "organiser") return call("my_page").then(function (d) { return fromMyPage(state, d); });
-      if (store.role === "admin")
-        return Promise.all([call("admin_data"), call("list_staff")]).then(function (r) {
+      if (store.role === "admin") {
+        var queue = call("admin_new_universities").catch(function () { return []; });   // missing before 7-universities.sql
+        return Promise.all([call("admin_data"), call("list_staff"), queue]).then(function (r) {
           fromAdmin(state, r[0]);
           store.staff = r[1];
+          state.newUnis = r[2];
           return null;
         });
+      }
       if (store.role === "payments") return call("payment_queue").then(function (q) { store.queue = q; return null; });
       return Promise.resolve(null);
     };
@@ -163,6 +166,13 @@
     store.addStaff = function (email, role) { return change("add_staff", { email: email, role: role }); };
     store.removeStaff = function (email) { return change("remove_staff", { email: email }); };
 
+    store.newUniversities = function () { return state.newUnis || []; };
+    store.approveUniversity = function (name, newName) {
+      return change("admin_approve_university", { uni: name, new_name: newName });
+    };
+    store.mergeUniversity = function (name, into) {
+      return change("admin_merge_university", { uni: name, into_uni: into });
+    };
     store.adminUpdateProfile = function (id, d) {
       return change("admin_save_profile", { id: id, email: d.email, name: d.name, phone: d.phone,
         university: d.university, student_id: d.studentId, tshirt: d.tshirt });

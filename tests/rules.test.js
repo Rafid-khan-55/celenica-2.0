@@ -213,3 +213,31 @@ test("the file form link is only for the confirmed registrant, until it closes",
   assert.strictEqual(s.submissionFor(ids[1], r, before), null);
   assert.strictEqual(s.submissionFor(ids[0], r, after), null);
 });
+
+test("a university that is not listed is used at once and queued for the organiser", () => {
+  const { s, ids } = setup(0);
+  const a = s.createProfile(person(1, { university: "  hill tracts test university " }));
+  const b = s.createProfile(person(2, { university: "Hill Tracts Test University" }));
+  assert.ok(a.ok && b.ok);
+  assert.strictEqual(b.user.university, a.user.university);
+  assert.deepStrictEqual(s.newUniversities(), [{ name: a.user.university, people: 2 }]);
+  assert.ok(!s.universities().includes(a.user.university));
+  assert.ok(s.approveUniversity(a.user.university, "Hill Tracts Test University").ok);
+  assert.ok(s.universities().includes("Hill Tracts Test University"));
+  assert.strictEqual(s.user(a.user.id).university, "Hill Tracts Test University");
+  assert.strictEqual(s.newUniversities().length, 0);
+});
+
+test("a typed name finds the listed one, and a wrong name can be merged", () => {
+  const { s } = setup(0);
+  const a = s.createProfile(person(1, { university: "buet" }));
+  assert.strictEqual(a.user.university, "Bangladesh University of Engineering & Technology (BUET)");
+  assert.strictEqual(s.findUniversity("north south university"), "North South University (NSU)");
+  assert.strictEqual(s.findUniversity("DIU"), null);   // two universities use it
+  assert.strictEqual(s.createProfile(person(2, { university: "XY" })).ok, false);
+  const b = s.createProfile(person(3, { university: "Dhaka Tecnology Instutute", studentId: a.user.studentId }));
+  const buet = a.user.university;
+  assert.ok(!s.mergeUniversity(b.user.university, buet).ok);   // same student ID
+  assert.ok(s.mergeUniversity(b.user.university, "Khulna University (KU)").ok);
+  assert.strictEqual(s.user(b.user.id).university, "Khulna University (KU)");
+});
