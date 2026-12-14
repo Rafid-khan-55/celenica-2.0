@@ -29,7 +29,7 @@ select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',
   'visitors can run public_info and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 37, 'signed-in people get exactly the 37 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 39, 'signed-in people get exactly the 39 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -287,3 +287,13 @@ select admin_set_contest_open('quiz', true);
 select t.as('n4@x.com'); select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXCLUB0004','asce-r');
 reset role;
 select t.ok((select count(*) from app.entries where ref_code = 'ASCE-R' and has_token) = 4, 'a reopened contest takes them again');
+
+-- only the admin can take a backup
+set role authenticated;
+select t.as('a@x.com');
+select t.fails('select admin_backup()', 'do not have access', 'participants cannot take a backup');
+select t.fails('select admin_last_backup()', 'do not have access', 'or see when one was taken');
+select t.fails('select * from app.backups', 'permission denied', 'or read the backup times');
+reset role; set role anon; select t.as(null);
+select t.fails('select admin_backup()', 'permission denied', 'visitors cannot take a backup');
+reset role;

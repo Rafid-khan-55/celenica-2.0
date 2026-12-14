@@ -12,6 +12,14 @@
         return r.id !== regId && r.segmentId === segId && r.teamName && r.teamName.toLowerCase() === name.toLowerCase();
       });
     }
+    // Backups. The demo's file only shows how the button works; it cannot be restored.
+    api.lastBackup = function () { return { at: state.lastBackupAt || null }; };
+    api.makeBackup = function () {
+      state.lastBackupAt = new Date().toISOString();
+      ctx.changed();
+      return { format: "celenica-demo-backup", made_at: state.lastBackupAt, users: state.users, regs: state.regs };
+    };
+
     function teamEntry(regId) {
       var r = api.reg(regId);
       return r && api.segment(r.segmentId).type === "team" ? r : null;

@@ -111,12 +111,15 @@
         var queue = call("admin_new_universities").catch(function () { return []; });   // missing before 7-universities.sql
         var ambassadors = call("admin_ambassadors").catch(function () { return null; });   // missing before 8-ambassadors.sql
         var info = call("public_info").catch(function () { return null; });   // contests may have been closed elsewhere
-        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info]).then(function (r) {
+        var backup = call("admin_last_backup").then(function (at) { return { at: at }; })
+          .catch(function () { return null; });   // missing before 10-backup.sql
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup]).then(function (r) {
           if (r[4]) C.applyServerConfig(config, r[4]);
           fromAdmin(state, r[0]);
           state.ambassadorList = r[3];
           store.staff = r[1];
           state.newUnis = r[2];
+          state.lastBackup = r[5];
           return null;
         });
       }
@@ -224,6 +227,15 @@
       return change("admin_update_ambassador", { amb: code, uses: none ? null : Number(uses), is_active: active });
     };
     store.removeAmbassador = function (code) { return change("admin_remove_ambassador", { amb: code }); };
+
+    // null means 10-backup.sql has not been run. makeBackup gives the whole database.
+    store.lastBackup = function () { return state.lastBackup || null; };
+    store.makeBackup = function () {
+      return call("admin_backup").then(function (data) {
+        state.lastBackup = { at: data.made_at };
+        return data;
+      });
+    };
 
     store.newUniversities = function () { return state.newUnis || []; };
     store.approveUniversity = function (name, newName) {

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Restore a Celenica backup</title>
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/layout.css">
+<link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+<main>
+<section class="sheet page prose">
+  <h2>Restore a backup</h2>
+  <p>This turns a backup file into SQL for a <b>new, empty</b> Supabase project. Nothing is uploaded: the file is read in your browser only.</p>
+  <ol>
+    <li>Make the new project and run database files 1 to 10 in its SQL editor, in order.</li>
+    <li>Choose the backup file below.</li>
+    <li>Copy part 1 into the SQL editor and run it. Then part 2, and so on. Supabase may warn about deleting data: that is the made-up starting data.</li>
+  </ol>
+  <p><input type="file" id="file" accept=".json,application/json" aria-label="Backup file"></p>
+  <p id="summary" role="status"></p>
+  <ul id="parts" class="plain"></ul>
+</section>
+</main>
+<script src="restore.js"></script>
+<script>
+(function () {
+  "use strict";
+  var summary = document.getElementById("summary"), list = document.getElementById("parts");
+  function el(tag, text) { var e = document.createElement(tag); e.textContent = text; return e; }
+  function item(sql, n, total) {
+    var li = el("li", "");
+    var copy = el("button", "Copy part " + n);
+    copy.type = "button";
+    copy.onclick = function () {
+      navigator.clipboard.writeText(sql).then(function () { copy.textContent = "Copied part " + n; },
+        function () { copy.textContent = "Could not copy. Download it instead."; });
+    };
+    var save = el("a", "Download part " + n + " of " + total);
+    save.href = URL.createObjectURL(new Blob([sql], { type: "text/plain;charset=utf-8" }));
+    save.download = "restore-part-" + n + ".sql";
+    var row = el("div", "");
+    row.className = "row";
+    row.append(copy, save);
+    li.append(row);
+    return li;
+  }
+  document.getElementById("file").addEventListener("change", function (e) {
+    list.replaceChildren();
+    var file = e.target.files[0];
+    if (!file) return;
+    file.text().then(function (text) {
+      var backup = JSON.parse(text), parts = Celenica.restore.sql(backup);
+      summary.textContent = "Backup made " + new Date(backup.made_at).toLocaleString() + ": " +
+        backup.tables.profiles.length + " people, " + backup.tables.entries.length + " registrations. " +
+        "Run " + parts.length + (parts.length === 1 ? " part." : " parts, in order.");
+      parts.forEach(function (sql, i) { list.append(item(sql, i + 1, parts.length)); });
+    }).catch(function (error) {
+      summary.textContent = error instanceof SyntaxError ? "This file is damaged or is not a backup." : error.message;
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -22,13 +22,17 @@
       [unis, word(unis, "new university", "new universities"), " to add or merge", "Review", "more", "universities"],
       [pairs, word(pairs, "possible duplicate", "possible duplicates"), "", "Review", "people"]
     ].filter(function (x) { return x[0]; });
+    var backup = C.views.backupReminder(app);
+    if (backup.row) rows.push(backup.row);
     return h("section", { class: "sheet" }, h("h2", null, "Waiting for you"),
       rows.length ? rows.map(function (x) {
         return C.ui.button([h("span", null, h("b", null, x[1]), x[2]), h("b", null, x[3])], function () {
+          if (x === backup.row) return backup.go();
           if (x[4] === "pay") org.pay = { filter: "pending", contest: "", page: 0, kept: {} };
           app.tab(x[4], x[5]);
         }, "todo" + (x[4] === "pay" ? " first" : ""));
-      }) : h("p", { class: "hint" }, "Nothing is waiting."));
+      }) : h("p", { class: "hint" }, "Nothing is waiting."),
+      backup.note ? h("p", { class: "hint" }, backup.note) : null);
   }
 
   function contests(app, s) {

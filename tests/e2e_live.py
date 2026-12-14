@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -290,7 +290,45 @@ with sync_playwright() as p:
     check("admin undoes in place", called == ["set_payment_status"])
 
     tab("Lists and settings")
-    check("the admin sees three cards", page.locator(".menu-card").count() == 3)
+    check("the admin sees four cards", page.locator(".menu-card").count() == 4)
+    with page.expect_download() as dl:
+        page.click("text=Download full backup")
+    backup_file = pathlib.Path(dl.value.path())
+    backup = json.loads(backup_file.read_text(encoding="utf-8"))
+    check("the backup holds the real tables", backup["format"] == "celenica-backup" and
+          {"Arif Hasan", "Nadia Karim"} <= {p["name"] for p in backup["tables"]["profiles"]} and backup["tables"]["audit_log"])
+    page.wait_for_selector("text=Last backup today")
+    check("the card shows the last backup", True)
+    tool = browser.new_page(accept_downloads=True)
+    tool.goto((ROOT / "tools" / "restore.html").as_uri())
+    tool.set_input_files("#file", str(backup_file))
+    tool.wait_for_selector("#parts li")
+    check("the restore page counts what is in the file", "%d people" % len(backup["tables"]["profiles"]) in tool.inner_text("#summary"))
+    with tool.expect_download() as part:
+        tool.click("text=Download part 1")
+    check("it gives the SQL to run", "Celenica restore, part 1" in pathlib.Path(part.value.path()).read_text(encoding="utf-8"))
+    if os.environ.get("SHOTS"):
+        tool.screenshot(path="/tmp/shot-restore.png", full_page=True)
+    tool.set_input_files("#file", files=[{"name": "x.json", "mimeType": "application/json", "buffer": b'{"format":"other"}'}])
+    tool.wait_for_selector("text=not a backup from the live site")
+    check("it refuses the wrong file", tool.locator("#parts li").count() == 0)
+    tool.close()
+    tab("Home")
+    if os.environ.get("SHOTS"):
+        page.screenshot(path="/tmp/shot-home-backup.png", full_page=True)
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("alter function public.admin_last_backup() rename to not_there_yet")
+    page.reload()
+    page.wait_for_selector("text=Waiting for you")
+    check("without file 10 Home has no backup line", "backup" not in page.inner_text("#app").lower())
+    tab("Lists and settings")
+    check("and the card says which file to run", "Run database/10-backup.sql" in page.inner_text("[data-menu=backup]"))
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("alter function public.not_there_yet() rename to admin_last_backup")
+    page.reload()
+    page.wait_for_selector("text=Download full backup")
+    if os.environ.get("SHOTS"):
+        page.screenshot(path="/tmp/shot-wide-more.png", full_page=True)
     page.click("[data-menu=lists] button")
     with page.expect_download() as dl:
         page.click("text=Download participants")

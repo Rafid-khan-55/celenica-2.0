@@ -1,5 +1,7 @@
 # Full click-through in a real browser. Needs: pip install playwright && playwright install chromium
 # Run from the demo folder with: python tests/e2e.py
+import json
+import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -121,7 +123,20 @@ with sync_playwright() as p:
     tab("Home")
     check("rejected payment leaves the count", headline() == ["3", "4", "৳700"])
     tab("Lists and settings")
-    check("lists and settings starts as cards", page.locator(".menu-card").count() == 2 and page.locator("#export-contest").count() == 0)
+    check("lists and settings starts as cards", page.locator(".menu-card").count() == 3 and page.locator("#export-contest").count() == 0)
+    check("the card says there is no backup yet", "No backup yet" in page.inner_text("[data-menu=backup]"))
+    tab("Home")
+    with page.expect_download() as download:
+        page.click("button.todo:has-text('No backup yet')")
+    backup = json.loads(Path(download.value.path()).read_text(encoding="utf-8"))
+    check("backup downloads from Home", backup["format"] == "celenica-demo-backup" and len(backup["users"]) > 1)
+    check("the file name carries the date", re.fullmatch(r"celenica-backup-\d{4}-\d\d-\d\d-\d{4}\.json", download.value.suggested_filename))
+    page.wait_for_selector("text=Last backup today")
+    check("the reminder turns into a note", page.locator("button.todo:has-text('backup')").count() == 0)
+    tab("Lists and settings")
+    check("the card shows the last backup", "Last backup today" in page.inner_text("[data-menu=backup]"))
+    with page.expect_download():
+        page.click("text=Download full backup")
     page.click("[data-menu=lists] button")
     with page.expect_download() as download:
         page.click("text=Download participants")

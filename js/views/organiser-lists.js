@@ -1,4 +1,4 @@
-// Organiser, "Lists and settings": downloads, T-shirt sizes, new universities and who has access.
+// Organiser, "Lists and settings": downloads, T-shirt sizes, new universities, who has access and the backup.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -45,10 +45,11 @@
         waiting ? "Add to the list or merge with an existing one." : "Nothing waiting. Names typed under Not listed appear here.",
         review),
       app.live ? card("access", "Who has access", "You (admin) and your payment checkers.",
-        open("access", "Manage access", "quiet")) : null);
+        open("access", "Manage access", "quiet")) : null,
+      C.ui.safe("backup", function () { return C.views.backupCard(app); }));
   }
 
-  // The first screen is three cards. Each opens its own part, with its own address, so "back" works.
+  // The first screen is cards. Three open their own part, with its own address, so "back" works; Backup downloads.
   C.views.organiserLists = function (app) {
     var h = C.ui.h, open = app.session.sub;
     var part = function (name, build) { return C.ui.safe(name, function () { return build(app); }); };
