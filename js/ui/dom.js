@@ -50,6 +50,37 @@
       h("tbody", null, rows.map(function (r) { return h("tr", null, r.map(function (c) { return h("td", null, c); })); }))));
   };
 
+  // Long lists are shown a page at a time. `at` holds the page number as at.page, so it survives redraws.
+  C.ui.PAGE = 20;
+  C.ui.paged = function (items, at, redraw) {
+    var pages = Math.max(1, Math.ceil(items.length / C.ui.PAGE));
+    at.page = Math.min(Math.max(at.page || 0, 0), pages - 1);
+    var go = function (n) { at.page = n; if (at.kept) at.kept = {}; redraw(); };
+    var turn = function (label, n, off) {
+      var b = C.ui.button(label, function () { go(n); }, "quiet small");
+      b.disabled = off;
+      return b;
+    };
+    return {
+      items: items.slice(at.page * C.ui.PAGE, (at.page + 1) * C.ui.PAGE),
+      nav: pages < 2 ? null : h("div", { class: "row pager" },
+        turn("Previous", at.page - 1, at.page === 0),
+        h("span", null, "Page " + (at.page + 1) + " of " + pages),
+        turn("Next", at.page + 1, at.page === pages - 1))
+    };
+  };
+
+  // A row of choices where one is picked. options: [[value, label]]
+  C.ui.chips = function (options, picked, onPick) {
+    return h("div", { class: "row chips" }, options.map(function (o) {
+      var b = C.ui.button(o[1], function () { onPick(o[0]); }, "chip");
+      b.setAttribute("aria-pressed", o[0] === picked ? "true" : "false");
+      return b;
+    }));
+  };
+
+  C.ui.money = function (n) { return "৳" + Number(n).toLocaleString("en-IN"); };
+
   C.ui.toast = function (msg) {
     var t = document.getElementById("toast");
     t.textContent = msg;

@@ -14,6 +14,7 @@
     api.registerTeam = function (leaderId, segId, input) {
       var seg = api.segment(segId);
       if (!api.user(leaderId) || seg.type !== "team") return C.result.message("Unknown participant or segment.");
+      if (!api.isOpen(segId)) return C.result.message("This contest is not open for registration.");
       if (api.joined(leaderId, segId)) return C.result.message("You are already in a team for this contest.");
       var errors = {};
       var teamName = C.text.collapse(input.teamName);

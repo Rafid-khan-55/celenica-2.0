@@ -1,0 +1,64 @@
+/* The organiser page: search, sections and long lists. */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.toolbar input { flex: 1 1 260px; width: auto; min-height: 44px; }
+
+nav.tabs { flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
+nav.tabs button.tab { background: transparent; color: var(--muted); border: 0; border-bottom: 4px solid transparent;
+  border-radius: 0; padding: 10px 12px; }
+nav.tabs button.tab[aria-current="page"] { background: transparent; color: var(--ink); border-color: var(--marigold); }
+
+button.chip { background: #fff; color: var(--cobalt); border-radius: 22px; padding: 6px 16px; }
+button.chip[aria-pressed="true"] { background: var(--cobalt); color: #fff; }
+.filters select { width: auto; }
+button.ok { background: var(--ok); border-color: var(--ok); }
+.pager { justify-content: center; margin-top: 16px; }
+
+/* Home */
+.organiser .headline { margin-bottom: 0; }
+button.todo { display: block; width: 100%; text-align: left; background: var(--paper); color: var(--ink); border: 0;
+  margin-top: 8px; padding: 14px 16px; }
+button.todo.first { background: #fdebc0; }
+
+/* Rows */
+.pay-row, .person-row, .code-line { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+  padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pay-row > div, .person-row > div, .code-line > div { min-width: 0; overflow-wrap: anywhere; }
+.pay-trx { flex: 1 1 160px; }
+.pay-trx strong { letter-spacing: .03em; font-size: 17px; }
+.pay-amount { flex: 0 0 76px; font: 800 20px/1.2 var(--display); }
+.pay-who { flex: 1 1 200px; }
+.pay-row .hint, .person-row .hint, .code-line .hint { margin: 0; }
+.person-row > div { flex: 1 1 150px; }
+select#people-uni { max-width: 420px; margin: 6px 0; }
+
+/* Contest cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.contest-card p { margin: 6px 0; }
+.contest-card h3 .status { margin-left: 8px; vertical-align: middle; }
+.contest-card meter { width: 100%; height: 14px; }
+
+/* Ambassador and club codes */
+.sheet > h2 + .row { margin: 8px 0; }
+.add-code { background: var(--paper); border-radius: 10px; padding: 4px 16px 16px; margin: 12px 0; max-width: 460px; }
+.add-code .chips { margin-top: 10px; }
+.code-row { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.code-main { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.code-name { flex: 0 0 120px; font-weight: 700; color: var(--cobalt); overflow-wrap: anywhere; }
+.code-who { flex: 1 1 220px; min-width: 0; }
+.code-used { flex: 0 1 200px; }
+.code-used meter { display: block; width: 100%; height: 12px; }
+.code-who .hint, .code-used .hint { margin: 0; }
+.code-edit { margin-top: 10px; }
+.code-lines { background: var(--paper); border-radius: 10px; padding: 4px 16px 12px; margin-top: 10px; }
+.code-lines > button { margin-top: 10px; }
+.code-line > div:first-child { flex: 1 1 200px; }
+.code-line > div:nth-child(2) { flex: 1 1 160px; }
+
+/* Phones: keep the sections and headline numbers compact. */
+@media (max-width: 520px) {
+  nav.tabs button.tab { padding: 8px 6px; font-size: 14px; }
+  .organiser .headline { gap: 10px 26px; }
+  .organiser .headline div b { font-size: 38px; }
+  .organiser .sheet { padding: 16px; }
+  .organiser th, .organiser td { padding-right: 5px; font-size: 13px; }
+}

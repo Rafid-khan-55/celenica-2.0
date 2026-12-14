@@ -34,6 +34,15 @@ with sync_playwright() as p:
     def headline():
         return page.locator(".headline b").all_inner_texts()
 
+    def tab(name):
+        page.click(f"nav.tabs button:has-text('{name}')")
+
+    def pay_row(trx):
+        return page.locator(f".pay-row[data-trx={trx}]")
+
+    def no_sideways_scroll():
+        return page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
     sign_in("new@example.com")
     page.fill("[name=name]", "Demo <img src=x onerror=alert(1)>")
     page.fill("[name=phone]", "+880 1700-000001")
@@ -95,10 +104,14 @@ with sync_playwright() as p:
     back()
 
     page.click("#tab-organiser")
-    check("unique headcount", headline() == ["3", "6", "7"])
-    row = page.locator("tr", has_text="NEWTRX0001")
-    row.locator("text=Reject").click()
-    check("rejected payment leaves the count", headline() == ["3", "4", "7"])
+    check("unique headcount and money", headline() == ["3", "6", "৳700"])
+    check("six sections", page.locator("nav.tabs button").count() == 6)
+    tab("Payments")
+    pay_row("NEWTRX0001").locator("text=Reject").click()
+    check("a checked payment stays in place with undo", pay_row("NEWTRX0001").locator("text=Undo").count() == 1)
+    tab("Home")
+    check("rejected payment leaves the count", headline() == ["3", "4", "৳700"])
+    tab("Lists and settings")
     with page.expect_download() as download:
         page.click("text=Download participants")
     check("CSV downloads", "CEL-0007" in Path(download.value.path()).read_text(encoding="utf-8-sig"))
@@ -109,8 +122,9 @@ with sync_playwright() as p:
     lines = Path(download.value.path()).read_text(encoding="utf-8-sig").splitlines()
     check("list has the chosen columns", '"Phone"' in lines[0] and '"Email"' not in lines[0] and len(lines) > 1)
     page.reload()
+    check("reload stays on the same section", page.locator("#export-contest").count() == 1)
     page.click("#tab-organiser")
-    check("data survives a reload", headline() == ["3", "4", "7"])
+    check("data survives a reload", headline() == ["3", "4", "৳700"])
 
     page.set_viewport_size({"width": 390, "height": 800})
     page.click("#tab-participant")
@@ -129,7 +143,9 @@ with sync_playwright() as p:
     # Organiser fixes a confirmed team, then a profile
     page.set_viewport_size({"width": 1200, "height": 850})
     page.click("#tab-organiser")
-    page.locator("tr", has_text="DEMO0000T1").locator("text=Manage").click()
+    tab("Payments")
+    page.click("button.chip:has-text('Confirmed')")
+    pay_row("DEMO0000T1").locator("text=Manage").click()
     page.fill("[name=teamName]", "Renamed Team")
     page.click("text=Save changes")
     check("organiser can rename a team", "Team Renamed Team" in page.inner_text("#app"))
@@ -142,22 +158,102 @@ with sync_playwright() as p:
     page.click("text=Add member")
     check("member is added back", page.locator("[data-member=CEL-0003]").count() == 1)
     page.go_back()
-    page.wait_for_selector(".headline")
-    check("back returns to the organiser page", page.locator(".headline").count() == 1)
+    page.wait_for_selector(".organiser")
+    check("back returns to the confirmed payments", pay_row("DEMO0000T1").count() == 1)
 
-    page.fill("[name=search]", "01700000002")
-    row = page.locator("section", has_text="Find by name").locator("tbody tr")
-    check("search finds by phone", row.count() == 1)
-    row.locator("text=Manage").click()
+    page.click("[name=find]")
+    page.keyboard.type("01700000002")
+    check("search finds a person by phone", page.locator("[data-person]").count() == 1)
+    check("typing keeps the cursor in the box", page.evaluate("document.activeElement.name") == "find")
+    page.locator("[data-person=CEL-0002] >> text=Manage").click()
     page.fill("[name=studentId]", "DU-9999")
     page.click("text=Save changes")
     check("organiser can fix a student ID", page.input_value("[name=studentId]") == "DU9999")
     page.click("text=Back to organiser page")
-    page.wait_for_selector(".headline")
+    page.wait_for_selector(".organiser")
+    page.fill("[name=find]", "demo0000b1")
+    check("search finds a payment by TrxID", pay_row("DEMO0000B1").count() == 1)
+    page.fill("[name=find]", "nothing like this")
+    check("an empty search says so", "Nothing matches" in page.inner_text("#app"))
+
+    # Contests: close and reopen
+    page.fill("[name=find]", "")
+    tab("Contests")
+    quiz = page.locator("[data-card=quiz]")
+    quiz.locator("button", has_text="Close").click()
+    check("closing asks first", quiz.locator(".status").count() == 0)
+    quiz.locator("button", has_text="Press again").click()
+    check("a contest can be closed", quiz.locator(".status", has_text="Closed").count() == 1)
+    page.click("#tab-participant")
+    open_contest("quiz")
+    check("participants see it is closed", "not open for registration" in page.inner_text("#app"))
+    back()
+    page.click("#tab-organiser")
+    tab("Contests")
+    quiz.locator("text=Reopen").click()
+    check("and reopened", quiz.locator(".status").count() == 0)
+    with page.expect_download() as download:
+        page.locator("[data-card=team] >> text=Download confirmed list").click()
+    check("a contest card downloads its list", "Arif Hasan" in Path(download.value.path()).read_text(encoding="utf-8-sig"))
+
+    # Ambassador and club codes
+    tab("Ambassadors and clubs")
+    check("sample has one of each", page.locator(".code-row").count() == 2)
+    page.click("button.chip:has-text('Clubs')")
+    check("clubs can be shown alone", page.locator(".code-row").count() == 1)
+    page.click("text=Add a code")
+    page.click(".add-code button.chip:has-text('Club')")
+    page.fill("[name=memberId]", "2")
+    page.click("text=Save code")
+    check("a club code asks for the club", "Enter the club" in page.inner_text(".add-code"))
+    page.fill("[name=club]", "ACI, KUET")
+    page.fill("[name=code]", "aci kuet")
+    page.click("text=Save code")
+    added = page.locator("[data-code=ACIKUET]")
+    check("a club code is added with no limit", "used, no limit" in added.inner_text() and "ACI, KUET" in added.inner_text())
+    demo = page.locator("[data-code=CLUB-DEMO]")
+    demo.locator("text=Show list").click()
+    check("the list shows who used it", "Mitu Das" in demo.inner_text() and "Used the code" in demo.inner_text())
+    with page.expect_download() as download:
+        demo.locator("text=Download this list").click()
+    text = Path(download.value.path()).read_text(encoding="utf-8-sig")
+    check("one code's list has only its lines", '"CLUB-DEMO"' in text and '"DEMO50"' not in text)
+
+    # Many payments: a page at a time
+    page.evaluate("""() => {
+      const s = JSON.parse(localStorage.getItem('celenica2-demo'));
+      const base = s.regs[0];
+      for (let i = 0; i < 45; i++) s.regs.push(Object.assign({}, base, { id: 1000 + i, refCode: '', hasToken: false,
+        payment: Object.assign({}, base.payment, { status: 'pending', trxId: 'BULK' + String(1000 + i) }) }));
+      localStorage.setItem('celenica2-demo', JSON.stringify(s));
+    }""")
+    page.reload()
+    page.click("#tab-organiser")
+    before = page.locator("nav.tabs button", has_text="Payments").inner_text()
+    tab("Payments")
+    check("20 payments on a page", page.locator(".pay-row").count() == 20 and "Page 1 of 3" in page.inner_text(".pager"))
+    page.click(".pager >> text=Next")
+    check("next page", "Page 2 of 3" in page.inner_text(".pager"))
+    first = page.locator(".pay-row").first.get_attribute("data-trx")
+    page.locator(".pay-row").first.locator("text=Confirm").click()
+    check("confirming does not shift the rows", page.locator(".pay-row").first.get_attribute("data-trx") == first)
+    after = page.locator("nav.tabs button", has_text="Payments").inner_text()
+    check("the waiting count drops by one", int(before.split("(")[1][:-1]) - 1 == int(after.split("(")[1][:-1]))
+
+    page.set_viewport_size({"width": 390, "height": 800})
+    for name in ["Home", "Payments", "People", "Contests", "Ambassadors and clubs", "Lists and settings"]:
+        tab(name)
+        check("no sideways scroll on a phone: " + name, no_sideways_scroll())
+    tab("Ambassadors and clubs")
+    page.locator("[data-code=CLUB-DEMO] >> text=Edit").click()
+    page.locator("[data-code=CLUB-DEMO] >> text=Show list").click() if page.locator("[data-code=CLUB-DEMO] >> text=Show list").count() else None
+    check("an open code fits a phone", no_sideways_scroll())
     check("no script errors", not errors)
 
     # One broken part must not blank the page.
     page.set_viewport_size({"width": 1200, "height": 850})
+    page.click("#tab-participant")
+    sign_in("arif@example.com")   # the reload above signed the demo out
     page.evaluate("() => { Celenica.views.profilePanel = () => { throw new Error('test break'); }; }")
     page.click("#tab-organiser")
     page.click("#tab-participant")

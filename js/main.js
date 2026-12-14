@@ -11,14 +11,16 @@
     editing: false,  // profile edit form open
     editingAnswers: false,
     manage: null,    // organiser fixing something: { type: "entry" | "person", id }
-    search: ""       // organiser's participant search
+    tab: "home"      // organiser section
   };
   // Every screen has an address, so the phone's back button works:
-  // #/  #/contest/<id>  #/organiser  #/manage/entry/<n>  #/manage/person/<id>
+  // #/  #/contest/<id>  #/organiser  #/organiser/<section>  #/manage/entry/<n>  #/manage/person/<id>
   function readAddress() {
     var hash = location.hash;
     var contest = hash.match(/^#\/contest\/(.+)$/);
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
+    var tab = hash.match(/^#\/organiser\/(pay|people|contests|codes|more)$/);
+    session.tab = tab ? tab[1] : "home";
     session.view = /^#\/(organiser|manage)/.test(hash) ? "organiser" : "participant";
     session.contest = contest ? decodeURIComponent(contest[1]) : null;
     session.manage = manage ? { type: manage[1], id: decodeURIComponent(manage[2]) } : null;
@@ -106,6 +108,15 @@
     app.refresh();
     window.scrollTo(0, 0);
   };
+  // Another section of the organiser page. The data is already loaded, so only redraw.
+  app.tab = function (name) {
+    try { history.pushState({ inApp: true }, "", name === "home" ? "#/organiser" : "#/organiser/" + name); }
+    catch (e) { console.warn("Address not updated", e); }
+    readAddress();
+    session.tab = name;
+    app.render();
+    window.scrollTo(0, 0);
+  };
   // Back to the previous screen, or to `fallback` if this screen was opened directly.
   app.back = function (fallback) {
     if (history.state && history.state.inApp) history.back(); else app.go(fallback, true);
@@ -124,14 +135,17 @@
   app.resetData = function (state, message) {
     app.store = C.createStore(CONFIG, state, C.storage.save);
     C.storage.save(state);
-    session.search = "";
+    session.org = null;
     leave();
     C.ui.toast(message);
   };
 
   function listen() {
     ["participant", "organiser"].forEach(function (v) {
-      document.getElementById("tab-" + v).addEventListener("click", function () { app.go(v === "organiser" ? "#/organiser" : "#/"); });
+      document.getElementById("tab-" + v).addEventListener("click", function () {
+        if (session.org) session.org.q = "";   // a fresh visit starts without the last search
+        app.go(v === "organiser" ? "#/organiser" : "#/");
+      });
     });
     window.addEventListener("popstate", function () {
       readAddress();

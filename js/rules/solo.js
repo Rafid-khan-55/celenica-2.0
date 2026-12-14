@@ -7,6 +7,7 @@
     api.registerSolo = function (userId, segId, payment, info) {
       var seg = api.segment(segId);
       if (!api.user(userId) || seg.type !== "solo") return C.result.message("Unknown participant or segment.");
+      if (!api.isOpen(segId)) return C.result.message("This contest is not open for registration.");
       if (api.joined(userId, segId)) return C.result.message("You are already registered for " + seg.name + ".");
       var details = api.checkInfo(seg, info);
       var pay = api.checkPayment(payment, null, userId);

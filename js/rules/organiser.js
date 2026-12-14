@@ -85,6 +85,14 @@
       return done();
     };
 
+    // A closed contest takes no new registrations. Existing ones are untouched.
+    api.setContestOpen = function (segId, open) {
+      if (api.segment(segId).type === "removed") return C.result.message("Unknown contest.");
+      state.closed = state.closed || {};
+      state.closed[segId] = !open;
+      return done();
+    };
+
     api.adminDeleteEntry = function (regId) {
       var r = api.reg(regId);
       if (!r) return C.result.message("This entry no longer exists.");
@@ -96,8 +104,8 @@
     api.adminDeleteProfile = function (userId) {
       var user = api.user(userId);
       if (!user) return C.result.message("Unknown participant.");
-      if (api.isAmbassador(userId))
-        return C.result.message("This person is a campus ambassador. Remove them as ambassador first.");
+      if (api.holdsCode(userId))
+        return C.result.message("This person holds an ambassador or club code. Remove the code first.");
       var busy = state.regs.some(function (r) {
         return r.leaderId === userId || r.members.some(function (m) { return m.userId === userId && m.status === "accepted"; });
       });

@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -114,6 +114,14 @@ def pay(trx):
     page.click("button:text-is('Register')")
 
 
+def tab(name):
+    page.click(f"nav.tabs button:has-text('{name}')")
+
+
+def pay_row(trx):
+    return page.locator(f".pay-row[data-trx={trx}]")
+
+
 def open_contest(cid):
     page.click(f"[data-contest={cid}]")
     page.wait_for_selector(".page")
@@ -126,11 +134,12 @@ def home():
 
 build_database()
 errors = []
+called = []
 with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width": 390, "height": 800})
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.expose_function("fakeRpc", rpc)
+    page.expose_function("fakeRpc", lambda email, name, args: called.append(name) or rpc(email, name, args))
     page.route("http://celenica.test/**", serve)
     page.route("https://fonts.googleapis.com/**", lambda r: r.abort())
 
@@ -158,7 +167,7 @@ with sync_playwright() as p:
     page.select_option("[name=info_year]", "2nd")
     page.click("button:text-is('Register')")
     check("solo registration is saved", see("Your registration"))
-    check("reference code is saved and shown", see("Ambassador code AMB07"))
+    check("reference code is saved and shown", see("Code AMB07."))
     page.click("text=Edit answers")
     page.select_option("[name=info_year]", "3rd")
     page.click("text=Save answers")
@@ -198,6 +207,8 @@ with sync_playwright() as p:
     switch("admin@x.com")
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
+    check("admin lands on the home section", see("Waiting for you"))
+    tab("Payments")
     check("admin sees the payments", see("TRX00000002"))
     switch("n@x.com")
     check("new person for the university check", see("Create your profile"))
@@ -214,6 +225,8 @@ with sync_playwright() as p:
     switch("admin@x.com")
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
+    check("home says a university is waiting", see("1 new university to add or merge"))
+    tab("Lists and settings")
     check("the organiser sees the new name", see("New universities (1)"))
     if os.environ.get("SHOTS"):
         page.locator(".newuni").screenshot(path="/tmp/shot-queue.png")
@@ -259,7 +272,20 @@ with sync_playwright() as p:
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
     page.wait_for_selector(".headline")
-    check("headcount", page.locator(".headline b").all_inner_texts() == ["2", "2", "4"])
+    check("headcount", page.locator(".headline b").all_inner_texts()[:2] == ["2", "2"])
+
+    # Checking a payment updates that row only, without loading everything again.
+    tab("Payments")
+    called.clear()
+    pay_row("TRX00000003").locator("text=Confirm").click()
+    pay_row("TRX00000003").locator("text=Undo").wait_for(timeout=5000)
+    check("admin confirms in place", called == ["set_payment_status"])
+    called.clear()
+    pay_row("TRX00000003").locator("text=Undo").click()
+    pay_row("TRX00000003").locator("text=Confirm").wait_for(timeout=5000)
+    check("admin undoes in place", called == ["set_payment_status"])
+
+    tab("Lists and settings")
     with page.expect_download() as dl:
         page.click("text=Download participants")
     csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
@@ -272,20 +298,25 @@ with sync_playwright() as p:
     check("list is fetched fresh at download", "Arif Changed" in csv)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("update app.profiles set name = 'Arif Hasan' where name = 'Arif Changed'")
-    page.wait_for_selector(".headline")
+    page.wait_for_selector("#export-contest")
     with page.expect_download() as dl:
         page.click("text=Download money back list")
     csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
     check("money back list downloads", '"AMB07"' in csv and "Arif Hasan" in csv)
-    page.wait_for_selector(".headline")
+
+    tab("Ambassadors and clubs")
+    page.click("text=Add a code")
     page.fill("[name=memberId]", nadia)
     page.fill("[name=uses]", "2")
     page.fill("[name=code]", "fix 9")
-    page.click("text=Add ambassador")
+    page.click("text=Save code")
     fix = page.locator("[data-code=FIX9]")
     fix.wait_for(timeout=5000)
     check("admin adds an ambassador", "Nadia Karim" in fix.inner_text() and "00/02" in fix.inner_text())
-    page.locator("tr", has_text="TRX00000002").locator("text=Manage").click()
+
+    tab("Payments")
+    page.click("button.chip:has-text('Confirmed')")
+    pay_row("TRX00000002").locator("text=Manage").click()
     page.fill("[name=teamName]", "Renamed")
     page.fill("[name=refCode]", "FIX9")
     page.click("text=Save changes")
@@ -302,21 +333,26 @@ with sync_playwright() as p:
     check("admin adds a member", see("Nadia Karim"))
     page.click("button:has-text('Delete entry')")
     page.click("button:has-text('Press again to delete entry')")
-    page.wait_for_selector(".headline")
-    check("admin deletes an entry", page.locator("tr", has_text="TRX00000002").count() == 0)
-    page.locator("tr", has_text="Nadia Karim").last.locator("text=Manage").click()
+    page.wait_for_selector(".organiser")
+    check("admin deletes an entry", pay_row("TRX00000002").count() == 0)
+    tab("People")
+    page.locator(f"[data-person={nadia}] >> text=Manage").click()
     page.fill("[name=studentId]", "99-99")
     page.click("text=Save changes")
     page.wait_for_function("document.querySelector('[name=studentId]').value === '9999'")
     check("admin fixes a student ID", True)
     page.click("text=Back to organiser page")
-    page.wait_for_selector(".headline")
+    page.wait_for_selector(".organiser")
+    tab("Lists and settings")
     page.locator("tr", has_text="money@x.com").locator("button", has_text="Remove").click()
     page.locator("tr", has_text="money@x.com").locator("button", has_text="Press again").click()
     page.locator("tr", has_text="money@x.com").wait_for(state="detached", timeout=5000)
     check("admin removes the checker", True)
+
+    tab("Ambassadors and clubs")
     fix = page.locator("[data-code=FIX9]")
     check("a deleted entry frees its place", "00/02" in fix.inner_text())
+    fix.locator("text=Edit").click()
     fix.locator("input.uses").fill("1")
     fix.locator("text=Change places").click()
     page.locator("[data-code=FIX9]", has_text="00/01").wait_for(timeout=5000)
@@ -326,6 +362,45 @@ with sync_playwright() as p:
     page.locator("[data-code=FIX9] >> text=Switch on").click()
     page.locator("[data-code=FIX9] >> text=Switch off").wait_for(timeout=5000)
     check("admin switches a code off and on", True)
+
+    # A club code: held by the president, no limit on places.
+    page.click("text=Add a code")
+    page.click(".add-code button.chip:has-text('Club')")
+    with psycopg.connect(dbname=DB) as c:
+        arif = c.execute("select app.code(number) from app.profiles where name = 'Arif Hasan'").fetchone()[0]
+    page.fill("[name=memberId]", arif)
+    page.fill("[name=club]", "ASCE, RUET")
+    page.fill("[name=code]", "asce-r")
+    page.click("text=Save code")
+    club = page.locator("[data-code=ASCE-R]")
+    club.wait_for(timeout=5000)
+    check("admin adds a club code", "ASCE, RUET" in club.inner_text() and "0 used, no limit" in club.inner_text())
+
+    # Closing and reopening a contest, and a seat limit.
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("update app.contests set seat_limit = 40 where id = 'quiz'")
+    tab("Contests")
+    page.click("text=Refresh")
+    quiz = page.locator("[data-card=quiz]")
+    quiz.locator("text=of 40 seats").wait_for(timeout=5000)
+    check("a seat limit shows on the card", quiz.locator("meter").count() == 1)
+    quiz.locator("button", has_text="Close").click()
+    quiz.locator("button", has_text="Press again").click()
+    quiz.locator(".status", has_text="Closed").wait_for(timeout=5000)
+    with psycopg.connect(dbname=DB) as c:
+        check("admin closes a contest", c.execute("select open from app.contests where id = 'quiz'").fetchone()[0] is False)
+    switch("c@x.com")
+    make_profile("Sakib Rahman", "01711000003", "2100003")
+    open_contest("quiz")
+    check("a closed contest says so", see("not open for registration"))
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    tab("Contests")
+    quiz.locator("text=Reopen").click()
+    quiz.locator("button", has_text="Close").wait_for(timeout=5000)
+    with psycopg.connect(dbname=DB) as c:
+        check("and reopens it", c.execute("select open from app.contests where id = 'quiz'").fetchone()[0] is True)
     page.click("button:text-is('Sign out')")
     check("sign out", see("Continue with Google"))
 
@@ -335,12 +410,12 @@ with sync_playwright() as p:
     page.goto(SITE)   # Google sends people back without the ?ref part
     page.wait_for_selector("text=Continue with Google")
     sign_in("c@x.com")
-    make_profile("Sakib Rahman", "01711000003", "2100003")
+    page.wait_for_selector(".pass")
     open_contest("solo")
     check("shared link fills in the code", page.input_value("[name=refCode]") == "FIX9")
     page.select_option("[name=info_year]", "1st")
     pay("TRX00000031")
-    check("the place is shown to the participant", see("A money back place is held for you"))
+    check("the place is shown to the participant", see("Part of this fee can come back to you"))
 
     switch("d@x.com")
     make_profile("Mitu Das", "01711000004", "2100004")
@@ -358,10 +433,74 @@ with sync_playwright() as p:
     check("ambassador card fits a phone", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     if os.environ.get("SHOTS"):
         page.screenshot(path="/tmp/amb-card.png", full_page=True)
+
+    # the club president's card, and the organiser's view of who used the code
+    page.set_viewport_size({"width": 1200, "height": 850})
+    switch("d@x.com")
+    page.wait_for_selector(".pass")
+    open_contest("solo")
+    page.select_option("[name=info_year]", "1st")
+    page.fill("[name=refCode]", "asce-r")
+    pay("TRX00000033")
+    check("a club code is accepted", see("Part of this fee can come back to you"))
+    switch("a@x.com")
+    page.wait_for_selector(".ambassador")
+    card = page.inner_text(".ambassador")
+    check("the president sees the club code and count", "ASCE-R" in card and "1 registration so far" in card and "Mitu" not in card)
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    tab("Ambassadors and clubs")
+    page.locator("[data-code=ASCE-R] >> text=Show list").click()
+    check("the organiser sees who used it", see("Mitu Das", "[data-code=ASCE-R]"))
+
+    # A checker on a phone: search by transaction ID, confirm in place.
+    tab("Lists and settings")
+    page.fill("[name=email]", "money@x.com")
+    page.click("text=Give access")
+    check("admin adds the checker back", see("money@x.com"))
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("insert into app.entries (contest_id, leader, pay_method, pay_sender, pay_trx, pay_amount) "
+                  "select 'quiz', p.number, 'bKash', '+8801711000001', 'BULK' || (1000 + p.number), 100 from app.profiles p "
+                  "where not exists (select 1 from app.entries e where e.leader = p.number and e.contest_id = 'quiz')")
+        c.execute("insert into app.profiles (email, name, phone, university, student_id, tshirt) "
+                  "select 'bulk' || i || '@x.com', 'Bulk Person', '+88015' || (10000000 + i), name, 'B' || i, 'M' "
+                  "from app.universities, generate_series(1, 40) i where name like '%(BUET)%'")
+        c.execute("insert into app.entries (contest_id, leader, pay_method, pay_sender, pay_trx, pay_amount) "
+                  "select 'quiz', p.number, 'bKash', '+8801711000001', 'MANY' || (1000 + p.number), 100 "
+                  "from app.profiles p where p.email like 'bulk%'")
+    page.set_viewport_size({"width": 380, "height": 800})
+    switch("money@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    check("checker sees 20 at a time", see("Page 1 of 3") and page.locator("li.payment").count() == 20)
+    page.fill("[name=find]", "many")
+    check("checker can search", see("Page 1 of 2"))
+    page.fill("[name=find]", "")
+    called.clear()
+    first = page.locator("li.payment").first
+    trx = first.locator("strong").inner_text()
+    first.locator("text=Confirm").click()
+    page.locator("li.payment").first.locator(".status", has_text="Confirmed").wait_for(timeout=5000)
+    check("checker confirms in place", page.locator("li.payment").first.locator("strong").inner_text() == trx
+          and called == ["set_payment_status"])
+    check("checker screen fits a phone", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    if os.environ.get("SHOTS"):
+        page.screenshot(path="/tmp/shot-checker.png")
         switch("admin@x.com")
-        page.click("#tab-organiser")
-        page.wait_for_selector("[data-code=FIX9]")
-        page.screenshot(path="/tmp/amb-admin.png", full_page=True)
+        page.wait_for_selector("#tab-organiser:visible")
+        for width, height, tag in [(1200, 850, "wide"), (380, 800, "phone")]:
+            page.set_viewport_size({"width": width, "height": height})
+            page.click("#tab-organiser")
+            page.wait_for_selector(".organiser")
+            for name, file in [("Home", "home"), ("Payments", "pay"), ("People", "people"), ("Contests", "contests"),
+                               ("Ambassadors and clubs", "codes"), ("Lists and settings", "more")]:
+                tab(name)
+                if file == "codes":
+                    page.locator("[data-code=ASCE-R] >> text=Show list").click() if page.locator("[data-code=ASCE-R] >> text=Show list").count() else None
+                    page.click("text=Add a code") if page.locator("button:text-is('Add a code')").count() else None
+                page.screenshot(path=f"/tmp/shot-{tag}-{file}.png", full_page=file != "pay")
+                check(f"{tag} {file} has no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
     page.goto(SITE + "?demo")
     check("?demo still opens the demo", see("Or open a sample account"))

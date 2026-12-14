@@ -18,9 +18,10 @@
     config.closes = s.registration_closes && new Date(s.registration_closes);
     config.closesOn = dhakaDate(s.registration_closes);
     config.universities = info.universities;
+    config.tokenPer = s.token_per || "entry";
     config.segments = info.contests.map(function (c) {
       return { id: c.id, name: c.name, type: c.type, fee: c.fee, maxMembers: c.max_members, minMembers: c.min_members,
-               open: c.open, date: c.date_text, venue: c.venue, about: c.about, rules: c.rules, fields: c.fields };
+               open: c.open, seats: c.seat_limit, date: c.date_text, venue: c.venue, about: c.about, rules: c.rules, fields: c.fields };
     });
   };
 
@@ -109,7 +110,9 @@
       if (store.role === "admin") {
         var queue = call("admin_new_universities").catch(function () { return []; });   // missing before 7-universities.sql
         var ambassadors = call("admin_ambassadors").catch(function () { return null; });   // missing before 8-ambassadors.sql
-        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors]).then(function (r) {
+        var info = call("public_info").catch(function () { return null; });   // contests may have been closed elsewhere
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info]).then(function (r) {
+          if (r[4]) C.applyServerConfig(config, r[4]);
           fromAdmin(state, r[0]);
           state.ambassadorList = r[3];
           store.staff = r[1];
@@ -133,7 +136,13 @@
         var done = function () { return C.result.ok(extra ? extra(data) : null); };
         // The change is saved even if reloading fails, so still report success.
         return store.load(view).then(done, done);
-      }, failure);
+      }, missing);
+    }
+    // A function that is not there yet means the newest database file has not been run.
+    function missing(error) {
+      if (error.code === "PGRST202" || error.code === "42883")
+        return C.result.message("Run database/9-clubs.sql in Supabase first.");
+      return failure(error);
     }
     function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }
 
@@ -165,21 +174,54 @@
     store.cancelRejected = function (me, entry) { return change("cancel_rejected", { entry: entry }); };
     store.updateAnswers = function (me, entry, info) { return change("update_answers", { entry: entry, info: info }); };
 
+    // Checking payments is the busiest job, so only the changed one is updated here, without reloading everything.
     store.setPaymentStatus = function (entry, status) {
-      return change("set_payment_status", { entry: entry, status: status });
+      var reg = state.regs.find(function (r) { return r.id === entry; });
+      var queued = store.queue.find(function (p) { return p.entry === entry; });
+      // Bringing back a rejected payment may or may not get its code place again. Only the database knows.
+      if (reg && reg.payment.status === "rejected") return change("set_payment_status", { entry: entry, status: status });
+      return call("set_payment_status", { entry: entry, status: status }).then(function () {
+        if (reg) {
+          reg.payment.status = status;
+          if (status === "rejected") reg.hasToken = false;
+        }
+        if (queued) queued.status = status;
+        return C.result.ok();
+      }, function (error) {
+        var res = failure(error);   // for example someone else checked it first, so show what is really there
+        return store.load(view).then(function () { return res; }, function () { return res; });
+      });
+    };
+    store.setContestOpen = function (id, open) {
+      return change("admin_set_contest_open", { contest: id, is_open: open }, function () {
+        config.segments.forEach(function (s) { if (s.id === id) s.open = open; });
+        return null;
+      });
     };
     store.addStaff = function (email, role) { return change("add_staff", { email: email, role: role }); };
     store.removeStaff = function (email) { return change("remove_staff", { email: email }); };
 
     store.ambassadorFor = function () { return state.myAmbassador || null; };
-    store.ambassadorList = function () { return state.ambassadorList === undefined ? [] : state.ambassadorList; };
-    store.addAmbassador = function (id, uses, code) {
-      return change("admin_add_ambassador", { member_id: id, uses: Number(uses) || 0, custom: code },
-        function (made) { return { code: made }; });
+    // The counters are worked out from the loaded entries, so they follow a payment check at once.
+    store.ambassadorList = function () {
+      if (state.ambassadorList === null) return null;
+      return (state.ambassadorList || []).map(function (a) {
+        return Object.assign({}, a, { kind: a.kind || "amb", club: a.club || "", used: store.tokensUsed(a.code),
+          confirmed: store.tokensUsed(a.code, null, function (r) { return r.payment.status === "verified"; }) });
+      });
+    };
+    // The club values are sent only for a club, so ambassador codes work before 9-clubs.sql is run.
+    store.addAmbassador = function (id, uses, code, kind, club) {
+      var args = { member_id: id, uses: Number(uses) || 0, custom: code };
+      if (kind === "club") Object.assign(args, { uses: String(uses).trim() === "" ? null : Number(uses) || 0,
+        holder_kind: "club", club_name: club });
+      return change("admin_add_ambassador", args, function (made) { return { code: made }; });
     };
     store.updateAmbassador = function (code, uses, active) {
-      if (uses === "") return C.result.message("Enter a number of places.");
-      return change("admin_update_ambassador", { amb: code, uses: Number(uses), is_active: active });
+      var a = (state.ambassadorList || []).find(function (x) { return x.code === code; });
+      var none = uses === null || String(uses).trim() === "";
+      if (none && !(a && a.kind === "club")) return C.result.message("Enter a number of places.");
+      return change("admin_update_ambassador", { amb: code, uses: none ? null : Number(uses), is_active: active });
     };
     store.removeAmbassador = function (code) { return change("admin_remove_ambassador", { amb: code }); };
 

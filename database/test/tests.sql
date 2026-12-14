@@ -29,7 +29,7 @@ select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',
   'visitors can run public_info and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 36, 'signed-in people get exactly the 36 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 37, 'signed-in people get exactly the 37 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -213,7 +213,7 @@ select t.fails(format('select admin_add_ambassador(%L, 2, %L)', (select code fro
 select t.as('n1@x.com');
 select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00001','duet50')$q$, 'your own code', 'own code is refused');
 select t.as('n2@x.com');
-select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00002','nosuch')$q$, 'No ambassador', 'an unknown code is refused');
+select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00002','nosuch')$q$, 'does not exist', 'an unknown code is refused');
 select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00002','duet50');
 select register_with_code('solo',null,null,'{"year":"1st"}','bKash','01811000002','TRXAMB00003','duet50');
 select t.ok(my_page() ->> 'ambassador' is null and my_page() #>> '{entries,0,has_token}' = 'true', 'the participant sees the money back place');
@@ -245,6 +245,45 @@ select t.as('n4@x.com');
 select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXAMB00006','duet50')$q$, 'switched off', 'a switched off code is refused');
 select t.as('admin@x.com');
 select t.fails($q$select admin_remove_ambassador('DUET50')$q$, 'Switch it off', 'a used code cannot be removed');
-select t.fails(format('select admin_delete_profile(%L)', (select code from ids where email = 'n5@x.com')), 'campus ambassador', 'an ambassador profile is not deleted by mistake');
+select t.fails(format('select admin_delete_profile(%L)', (select code from ids where email = 'n5@x.com')), 'Remove the code first', 'an ambassador profile is not deleted by mistake');
 select admin_remove_ambassador((select a ->> 'code' from jsonb_array_elements(admin_ambassadors()) a where a ->> 'code' <> 'DUET50' and a ->> 'code' <> 'AMB07'));
 select t.ok(jsonb_array_length(admin_ambassadors()) = 2, 'an unused code can be removed');
+
+-- club codes (9-clubs.sql)
+reset role; delete from app.entries;
+set role authenticated; select t.as('admin@x.com');
+select t.fails(format('select admin_add_ambassador(%L, null, %L)', (select code from ids where email = 'n4@x.com'), ''), 'how many places', 'an ambassador code needs a limit');
+select t.fails(format('select admin_add_ambassador(%L, null, %L, %L, %L)', (select code from ids where email = 'n5@x.com'), '', 'club', ' '), 'club and university', 'a club code needs the club name');
+select t.fails(format('select admin_add_ambassador(%L, 5, %L, %L, %L)', (select code from ids where email = 'n1@x.com'), '', 'club', 'ACI, KUET'), 'already has a code', 'one code per person, ambassador or club');
+select t.ok(admin_add_ambassador((select code from ids where email = 'n5@x.com'), null, 'asce-r', 'club', ' ASCE, RUET ') = 'ASCE-R', 'a club code with no limit');
+select t.ok((select a ->> 'kind' = 'club' and a ->> 'club' = 'ASCE, RUET' and a ->> 'limit' is null from jsonb_array_elements(admin_ambassadors()) a where a ->> 'code' = 'ASCE-R'), 'the list says it is a club code');
+select t.ok((select a ->> 'kind' = 'amb' from jsonb_array_elements(admin_ambassadors()) a where a ->> 'code' = 'AMB07'), 'old codes stay ambassador codes');
+select t.as('n5@x.com');
+select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXCLUB0000','asce-r')$q$, 'your own code', 'a president cannot use the club code');
+select t.as('n1@x.com'); select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXCLUB0001','asce-r');
+select t.as('n2@x.com'); select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXCLUB0002','asce-r');
+select t.as('n3@x.com'); select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXCLUB0003','asce-r');
+select t.as('n5@x.com');
+select t.ok(my_page() #>> '{ambassador,kind}' = 'club' and my_page() #>> '{ambassador,used}' = '3' and my_page() #>> '{ambassador,limit}' is null, 'the president sees the counter');
+select t.as('admin@x.com');
+select admin_update_ambassador('ASCE-R', 3, true);
+select t.as('n4@x.com');
+select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXCLUB0004','asce-r')$q$, 'All places', 'a club limit holds');
+select t.as('admin@x.com');
+select admin_update_ambassador('ASCE-R', null, true);
+select t.fails($q$select admin_update_ambassador('AMB07', null, true)$q$, 'Enter a number', 'an ambassador limit cannot be removed');
+select t.fails($q$select admin_remove_ambassador('ASCE-R')$q$, 'Switch it off', 'a used club code cannot be removed');
+
+-- closing and reopening a contest
+select t.as('n4@x.com');
+select t.fails($q$select admin_set_contest_open('quiz', false)$q$, 'do not have access', 'participants cannot close contests');
+select t.as('admin@x.com');
+select admin_set_contest_open('quiz', false);
+select t.fails($q$select admin_set_contest_open('nothing', false)$q$, 'Unknown contest', 'an unknown contest is refused');
+select t.as('n4@x.com');
+select t.fails($q$select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXCLUB0004','asce-r')$q$, 'not open', 'a closed contest takes no registrations');
+select t.as('admin@x.com');
+select admin_set_contest_open('quiz', true);
+select t.as('n4@x.com'); select register_with_code('quiz',null,null,'{}','bKash','01811000002','TRXCLUB0004','asce-r');
+reset role;
+select t.ok((select count(*) from app.entries where ref_code = 'ASCE-R' and has_token) = 4, 'a reopened contest takes them again');

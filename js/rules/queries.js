@@ -19,6 +19,10 @@
       return config.segments.find(function (s) { return s.id === id; }) ||
         { id: id, name: "Removed segment (" + id + ")", type: "removed", fee: 0, maxMembers: 1 };
     };
+    // Demo: closed contests are in state.closed. Live: the database sends `open` with the contest.
+    api.isOpen = function (segId) {
+      return api.segment(segId).open !== false && !(state.closed || {})[segId];
+    };
     api.findUserByEmail = function (email) {
       var e = C.text.email(email);
       return state.users.find(function (u) { return u.email === e; });

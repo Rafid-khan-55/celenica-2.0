@@ -26,7 +26,7 @@
         field("method", "Paid with", { value: p.method }, ["bKash", "Nagad"]),
         field("sender", "Number paid from", { type: "tel", value: C.text.localPhone(p.sender) }),
         field("trxId", "Transaction ID", { value: p.trxId, autocomplete: "off" }),
-        field("refCode", "Ambassador code (optional)", { value: r.refCode, autocomplete: "off" })
+        field("refCode", "Ambassador or club code (optional)", { value: r.refCode, autocomplete: "off" })
       ], "Save changes", function (d) {
         return app.store.adminUpdateEntry(r.id, { teamName: d.teamName, info: C.views.infoValues(seg, d), payment: d });
       }, "Entry saved"));

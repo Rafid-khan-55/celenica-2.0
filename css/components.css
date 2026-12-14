@@ -70,7 +70,7 @@ li.payment { flex-wrap: wrap; }
 .choices button.missing { color: var(--cobalt); font-weight: 700; }
 
 /* A university waiting for approval */
-.newuni, .amb-row { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.newuni { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
 .newuni > button { margin-top: 10px; }
 
 /* The ambassador's code and counter */

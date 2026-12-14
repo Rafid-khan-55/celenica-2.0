@@ -15,6 +15,7 @@
     var e = add("Fahim Chowdhury", "fahim@example.com", "01700000005", "CUET", "1804110", 1);
     add("Arif  HASAN", "arif.second@example.com", "01700000006", "BUET", "2100091", 2);
     s.addAmbassador(e, 50, "DEMO50");
+    s.addAmbassador(c, "", "CLUB-DEMO", "club", "ASCE, RUET");
 
     var pay = function (trx, phone) { return { method: "bKash", sender: phone, trxId: trx }; };
     var solo = config.segments.find(function (x) { return x.type === "solo"; });
@@ -33,7 +34,8 @@
     if (solo) s.registerSolo(b, solo.id,
       Object.assign(pay("DEMO0000B1", "01700000002"), { refCode: "DEMO50" }), answers(solo));
     if (team) s.registerTeam(d, team.id, { teamName: "Heat Sink",
-      memberIds: [e].slice(0, team.maxMembers - 1), info: answers(team), payment: pay("DEMO0000T2", "01700000004") });
+      memberIds: [e].slice(0, team.maxMembers - 1), info: answers(team),
+      payment: Object.assign(pay("DEMO0000T2", "01700000004"), { refCode: "CLUB-DEMO" }) });
     verify(first);
     verify(t1);
     return s.state;

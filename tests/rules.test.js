@@ -200,7 +200,7 @@ test("an ambassador code is optional, cleaned, kept on resubmit and listed", () 
   assert.ok(s.resubmitPayment(ids[0], entry.id, pay("TRX000003")).ok);
   const rows = s.moneyBackRows();
   assert.strictEqual(rows.length, 2);
-  assert.deepStrictEqual([rows[1][0], rows[1][6], rows[1][11], rows[1][12]],
+  assert.deepStrictEqual([rows[1][0], rows[1][8], rows[1][13], rows[1][14]],
     ["AMB07", ids[0], "Being checked", "After the payment is confirmed"]);
 });
 
@@ -255,7 +255,7 @@ test("a code has limited places, freed by a rejected payment", () => {
   assert.ok(solo(s, ids[1], "TRX000001", "duet50").ok);
   assert.match(solo(s, ids[2], "TRX000002", "DUET50").errors.refCode, /taken/);
   assert.ok(!s.joined(ids[2], "solo"));
-  assert.deepStrictEqual(s.ambassadorFor(ids[0]), { code: "DUET50", limit: 1, active: true, used: 1 });
+  assert.deepStrictEqual(s.ambassadorFor(ids[0]), { code: "DUET50", kind: "amb", club: "", limit: 1, active: true, used: 1 });
   const first = s.state.regs[0];
   s.setPaymentStatus(first.id, "rejected");
   assert.strictEqual(s.ambassadorFor(ids[0]).used, 0);
@@ -295,6 +295,37 @@ test("the ambassador's own registration is on the money back list without using 
   s.addAmbassador(ids[0], 5, "DUET50");
   assert.ok(solo(s, ids[0], "TRX000001", "").ok);
   s.setPaymentStatus(s.state.regs[0].id, "verified");
-  assert.strictEqual(s.moneyBackRows()[1][12], "Yes, own registration");
+  assert.strictEqual(s.moneyBackRows()[1][14], "Yes, own fee");
   assert.strictEqual(s.ambassadorFor(ids[0]).used, 0);
+});
+
+test("a club code may have no limit, and its president gets nothing back on their own", () => {
+  const { s, ids } = setup(5);
+  assert.ok(s.addAmbassador(ids[0], "", "ASCE-R", "club", " ").errors.club);
+  assert.ok(s.addAmbassador(ids[0], "", "", "amb").errors.uses, "an ambassador needs a number of places");
+  assert.ok(s.addAmbassador(ids[0], "", "ASCE-R", "club", " ASCE,  RUET ").ok);
+  assert.ok(s.addAmbassador(ids[1], 5, "DUET50").ok);
+  assert.ok(solo(s, ids[0], "TRX000001", "ASCE-R").errors.refCode, "own code");
+  assert.ok(solo(s, ids[0], "TRX000001", "").ok);
+  [2, 3, 4].forEach((i) => assert.ok(solo(s, ids[i], "TRX00000" + i, "ASCE-R").ok));
+  assert.deepStrictEqual(s.ambassadorFor(ids[0]), { code: "ASCE-R", kind: "club", club: "ASCE, RUET", limit: null, active: true, used: 3 });
+  const lines = s.moneyBackLines("ASCE-R");
+  assert.strictEqual(lines.length, 3, "the president's own registration is not listed");
+  assert.strictEqual(s.moneyBackRows("DUET50").length, 1, "one code only");
+  assert.strictEqual(s.moneyBackRows()[1][1], "Club");
+  assert.ok(s.updateAmbassador("ASCE-R", "3", true).ok);
+  assert.match(solo(s, ids[1], "TRX000009", "ASCE-R").errors.refCode, /taken/);
+  assert.ok(s.updateAmbassador("ASCE-R", "", true).ok);
+  assert.strictEqual(s.updateAmbassador("DUET50", "", true).ok, false);
+});
+
+test("a closed contest takes no new registrations", () => {
+  const { s, ids } = setup(3);
+  assert.ok(solo(s, ids[0], "TRX000001", "").ok);
+  assert.ok(s.setContestOpen("solo", false).ok);
+  assert.strictEqual(s.isOpen("solo"), false);
+  assert.strictEqual(solo(s, ids[1], "TRX000002", "").ok, false);
+  assert.strictEqual(s.state.regs.length, 1);
+  assert.ok(s.setContestOpen("solo", true).ok);
+  assert.ok(solo(s, ids[1], "TRX000002", "").ok);
 });

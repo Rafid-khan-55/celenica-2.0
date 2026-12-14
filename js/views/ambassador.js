@@ -1,4 +1,4 @@
-// A campus ambassador's own card: the code, how many places are used, and a link to share.
+// The card for someone holding an ambassador or club code: the code, how often it was used, and a link to share.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -28,13 +28,17 @@
       if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, byHand);
       else byHand();
     }
+    var club = a.kind === "club", limited = a.limit !== null;
     return h("section", { class: "sheet ambassador" },
-      h("h2", null, "Campus ambassador"),
+      h("h2", null, club ? "Club code" : "Campus ambassador"),
+      club ? h("p", { class: "hint" }, a.club) : null,
       h("div", { class: "amb-code" }, a.code),
-      h("p", { class: "amb-count" }, h("b", null, C.views.counter(a.used, a.limit)), " places used"),
-      h("meter", { min: 0, max: Math.max(a.limit, 1), value: Math.min(a.used, a.limit), "aria-label": "Places used" }),
+      limited ? [h("p", { class: "amb-count" }, h("b", null, C.views.counter(a.used, a.limit)), " places used"),
+        h("meter", { min: 0, max: Math.max(a.limit, 1), value: Math.min(a.used, a.limit), "aria-label": "Places used" })]
+        : h("p", { class: "amb-count" }, h("b", null, a.used), a.used === 1 ? " registration so far" : " registrations so far"),
       a.active ? null : h("p", { class: "error" }, "Your code is switched off. Contact the organisers."),
-      h("p", { class: "hint" }, "Each contest registration that uses your code takes one place."),
+      h("p", { class: "hint" }, limited ? "Each contest registration that uses your code takes one place."
+        : "Give this code to your club's members."),
       h("label", { for: "share-link" }, "Link that fills in your code"),
       box,
       C.ui.button("Copy link", copy, "quiet small"));

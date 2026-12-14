@@ -28,6 +28,12 @@
     });
   };
 
+  // The columns last ticked for a contest (or the usual ones), for the download button on its card.
+  C.views.listTicks = function (app, contest) {
+    return remembered()[contest || "everyone"] ||
+      app.store.exportColumns(contest).filter(function (c) { return c.on; }).map(function (c) { return c.id; });
+  };
+
   C.views.exportList = function (app) {
     var h = C.ui.h, store = app.store;
     var pick = app.session.export || (app.session.export = { contest: "", who: "confirmed", ticks: remembered() });
