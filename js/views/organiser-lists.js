@@ -25,13 +25,44 @@
         app.store.stats().sizes.map(function (x) { return [x.size, x.confirmed, x.expected]; })));
   }
 
-  C.views.organiserLists = function (app) {
+  // One card on the first screen of this section.
+  function card(key, title, text, button) {
     var h = C.ui.h;
+    return h("section", { class: "sheet menu-card", "data-menu": key }, h("h2", null, title), h("p", { class: "hint" }, text), button);
+  }
+
+  function menu(app) {
+    var h = C.ui.h, waiting = app.store.newUniversities().length;
+    var open = function (part, label, cls) {
+      return C.ui.button(label, function () { app.tab("more", part); }, cls);
+    };
+    var review = open("universities", "Review", "quiet");
+    review.disabled = !waiting;
+    return h("div", { class: "menus" },
+      card("lists", "Lists and downloads", "Make a list for another organiser, participants CSV, money back list, T-shirt sizes.",
+        open("lists", "Make a list")),
+      card("universities", "New universities" + (waiting ? " (" + waiting + ")" : ""),
+        waiting ? "Add to the list or merge with an existing one." : "Nothing waiting. Names typed under Not listed appear here.",
+        review),
+      app.live ? card("access", "Who has access", "You (admin) and your payment checkers.",
+        open("access", "Manage access", "quiet")) : null);
+  }
+
+  // The first screen is three cards. Each opens its own part, with its own address, so "back" works.
+  C.views.organiserLists = function (app) {
+    var h = C.ui.h, open = app.session.sub;
     var part = function (name, build) { return C.ui.safe(name, function () { return build(app); }); };
+    var parts = {
+      lists: function () {
+        return [part("list maker", C.views.exportList),
+          h("div", { class: "grid2" }, part("downloads", downloads), part("T-shirt", tshirts))];
+      },
+      universities: function () { return [part("new universities", C.views.newUniversities)]; },
+      access: app.live ? function () { return [part("access list", C.views.staff)]; } : null
+    };
+    if (!parts[open]) return menu(app);
     return h("div", { class: "stack" },
-      part("new universities", C.views.newUniversities),
-      part("list maker", C.views.exportList),
-      h("div", { class: "grid2" }, part("downloads", downloads), part("T-shirt", tshirts)),
-      app.live ? part("access list", C.views.staff) : null);
+      C.ui.button("Back to Lists and settings", function () { app.back("#/organiser/more"); }, "quiet small"),
+      parts[open]());
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

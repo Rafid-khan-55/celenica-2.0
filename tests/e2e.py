@@ -112,6 +112,8 @@ with sync_playwright() as p:
     tab("Home")
     check("rejected payment leaves the count", headline() == ["3", "4", "৳700"])
     tab("Lists and settings")
+    check("lists and settings starts as cards", page.locator(".menu-card").count() == 2 and page.locator("#export-contest").count() == 0)
+    page.click("[data-menu=lists] button")
     with page.expect_download() as download:
         page.click("text=Download participants")
     check("CSV downloads", "CEL-0007" in Path(download.value.path()).read_text(encoding="utf-8-sig"))
@@ -123,6 +125,9 @@ with sync_playwright() as p:
     check("list has the chosen columns", '"Phone"' in lines[0] and '"Email"' not in lines[0] and len(lines) > 1)
     page.reload()
     check("reload stays on the same section", page.locator("#export-contest").count() == 1)
+    page.click("text=Back to Lists and settings")
+    page.wait_for_selector(".menu-card")
+    check("back returns to the cards", page.locator("#export-contest").count() == 0)
     page.click("#tab-organiser")
     check("data survives a reload", headline() == ["3", "4", "৳700"])
 
@@ -193,7 +198,7 @@ with sync_playwright() as p:
     quiz.locator("text=Reopen").click()
     check("and reopened", quiz.locator(".status").count() == 0)
     with page.expect_download() as download:
-        page.locator("[data-card=team] >> text=Download confirmed list").click()
+        page.locator("[data-card=team] >> text=Download list").click()
     check("a contest card downloads its list", "Arif Hasan" in Path(download.value.path()).read_text(encoding="utf-8-sig"))
 
     # Ambassador and club codes

@@ -1,4 +1,8 @@
 /* The organiser page: search, sections and long lists. */
+body.organising .top { padding-top: 14px; padding-bottom: 14px; align-items: center; }
+body.organising .top h1 { font-size: 24px; }
+body.organising .top p { display: none; }
+.sheet-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .toolbar input { flex: 1 1 260px; width: auto; min-height: 44px; }
 
@@ -14,10 +18,25 @@ button.ok { background: var(--ok); border-color: var(--ok); }
 .pager { justify-content: center; margin-top: 16px; }
 
 /* Home */
-.organiser .headline { margin-bottom: 0; }
-button.todo { display: block; width: 100%; text-align: left; background: var(--paper); color: var(--ink); border: 0;
-  margin-top: 8px; padding: 14px 16px; }
+.organiser .headline { gap: 16px; margin-bottom: 0; }
+.organiser .headline > div { flex: 1 1 200px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.organiser .headline > div b { font-size: 44px; line-height: 1.15; }
+.organiser .headline > div span { display: block; }
+.organiser .headline > div:first-child { background: var(--ink); border-color: var(--ink); color: #fff; }
+.organiser .headline > div:first-child b { color: var(--marigold); }
+.organiser .headline > div:first-child span { color: #fff; }
+button.todo { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left;
+  background: var(--paper); color: var(--ink); border: 0; margin-top: 10px; padding: 12px 16px; min-height: 52px; font-weight: 400; }
 button.todo.first { background: #fdebc0; }
+.glance th:not(:first-child), .glance td:not(:first-child) { text-align: right; }
+.glance td:first-child { font-weight: 700; }
+
+/* Lists and settings */
+.menus { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+.menu-card { display: flex; flex-direction: column; gap: 10px; padding: 20px; }
+.menu-card h2 { font-size: 21px; margin: 0; }
+.menu-card p { margin: 0; }
+.sheet.menu-card > button.quiet { margin-top: 0; }
 
 /* Rows */
 .pay-row, .person-row, .code-line { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
@@ -29,18 +48,26 @@ button.todo.first { background: #fdebc0; }
 .pay-who { flex: 1 1 200px; }
 .pay-row .hint, .person-row .hint, .code-line .hint { margin: 0; }
 .person-row > div { flex: 1 1 150px; }
-select#people-uni { max-width: 420px; margin: 6px 0; }
+select#people-uni { width: auto; max-width: 100%; }
 
 /* Contest cards */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
 .contest-card p { margin: 6px 0; }
+.contest-card h3 { font: 800 21px/1.2 var(--display); }
 .contest-card h3 .status { margin-left: 8px; vertical-align: middle; }
+.contest-card .row { gap: 6px; }
+.contest-card .row button { padding-left: 9px; padding-right: 9px; }
 .contest-card meter { width: 100%; height: 14px; }
 
 /* Ambassador and club codes */
-.sheet > h2 + .row { margin: 8px 0; }
-.add-code { background: var(--paper); border-radius: 10px; padding: 4px 16px 16px; margin: 12px 0; max-width: 460px; }
-.add-code .chips { margin-top: 10px; }
+.add-code { background: var(--paper); border-radius: 10px; padding: 12px 16px 16px; margin: 12px 0; }
+.add-code > .hint { margin-top: 0; }
+/* Fields side by side, the save button at the end of the row, notes underneath. */
+.add-code form { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: flex-start; }
+.add-code form > div { flex: 1 1 170px; }
+.add-code form > div:first-child { flex-basis: 100%; }
+.add-code form > button[type="submit"] { order: 1; margin-top: 42px; }
+.add-code form > p { order: 2; flex-basis: 100%; }
 .code-row { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .code-main { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 .code-name { flex: 0 0 120px; font-weight: 700; color: var(--cobalt); overflow-wrap: anywhere; }
@@ -57,8 +84,10 @@ select#people-uni { max-width: 420px; margin: 6px 0; }
 /* Phones: keep the sections and headline numbers compact. */
 @media (max-width: 520px) {
   nav.tabs button.tab { padding: 8px 6px; font-size: 14px; }
-  .organiser .headline { gap: 10px 26px; }
-  .organiser .headline div b { font-size: 38px; }
+  .organiser .headline { gap: 10px; }
+  .organiser .headline > div { flex-basis: 130px; padding: 14px; }
+  .organiser .headline > div b { font-size: 34px; }
+  .add-code form > button[type="submit"] { margin-top: 14px; }
   .organiser .sheet { padding: 16px; }
   .organiser th, .organiser td { padding-right: 5px; font-size: 13px; }
 }

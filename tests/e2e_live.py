@@ -228,11 +228,15 @@ with sync_playwright() as p:
     check("home says a university is waiting", see("1 new university to add or merge"))
     tab("Lists and settings")
     check("the organiser sees the new name", see("New universities (1)"))
+    page.click("[data-menu=universities] >> text=Review")
+    page.wait_for_selector(".newuni")
     if os.environ.get("SHOTS"):
         page.locator(".newuni").screenshot(path="/tmp/shot-queue.png")
     page.fill("[name=approve]", "Hill Tracts Test University")
     page.click("text=Add to list")
     check("the name can be approved with its spelling fixed", see("Nothing waiting"))
+    page.click("text=Back to Lists and settings")
+    page.click("[data-menu=access] >> text=Manage access")
     page.fill("[name=email]", "money@x.com")
     page.click("text=Give access")
     check("admin adds a checker", see("money@x.com"))
@@ -286,6 +290,8 @@ with sync_playwright() as p:
     check("admin undoes in place", called == ["set_payment_status"])
 
     tab("Lists and settings")
+    check("the admin sees three cards", page.locator(".menu-card").count() == 3)
+    page.click("[data-menu=lists] button")
     with page.expect_download() as dl:
         page.click("text=Download participants")
     csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
@@ -344,6 +350,7 @@ with sync_playwright() as p:
     page.click("text=Back to organiser page")
     page.wait_for_selector(".organiser")
     tab("Lists and settings")
+    page.click("[data-menu=access] >> text=Manage access")
     page.locator("tr", has_text="money@x.com").locator("button", has_text="Remove").click()
     page.locator("tr", has_text="money@x.com").locator("button", has_text="Press again").click()
     page.locator("tr", has_text="money@x.com").wait_for(state="detached", timeout=5000)
@@ -456,6 +463,7 @@ with sync_playwright() as p:
 
     # A checker on a phone: search by transaction ID, confirm in place.
     tab("Lists and settings")
+    page.click("[data-menu=access] >> text=Manage access")
     page.fill("[name=email]", "money@x.com")
     page.click("text=Give access")
     check("admin adds the checker back", see("money@x.com"))

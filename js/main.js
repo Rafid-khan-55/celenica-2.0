@@ -11,16 +11,19 @@
     editing: false,  // profile edit form open
     editingAnswers: false,
     manage: null,    // organiser fixing something: { type: "entry" | "person", id }
-    tab: "home"      // organiser section
+    tab: "home",     // organiser section
+    sub: ""          // part of "Lists and settings" that is open: lists, universities or access
   };
   // Every screen has an address, so the phone's back button works:
-  // #/  #/contest/<id>  #/organiser  #/organiser/<section>  #/manage/entry/<n>  #/manage/person/<id>
+  // #/  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
   function readAddress() {
     var hash = location.hash;
     var contest = hash.match(/^#\/contest\/(.+)$/);
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
     var tab = hash.match(/^#\/organiser\/(pay|people|contests|codes|more)$/);
-    session.tab = tab ? tab[1] : "home";
+    var part = hash.match(/^#\/organiser\/more\/(lists|universities|access)$/);
+    session.tab = part ? "more" : tab ? tab[1] : "home";
+    session.sub = part ? part[1] : "";
     session.view = /^#\/(organiser|manage)/.test(hash) ? "organiser" : "participant";
     session.contest = contest ? decodeURIComponent(contest[1]) : null;
     session.manage = manage ? { type: manage[1], id: decodeURIComponent(manage[2]) } : null;
@@ -58,6 +61,8 @@
       : loading ? notice("Loading...")
       : name === "noAccess" ? notice("This account has no organiser access.")
       : C.ui.safe(name, function () { return C.views[name](app); });
+    // The organiser page has a low header, to leave room for the work.
+    document.body.classList.toggle("organising", session.view === "organiser");
     document.getElementById("app").replaceChildren(screen);
   };
 
@@ -109,11 +114,13 @@
     window.scrollTo(0, 0);
   };
   // Another section of the organiser page. The data is already loaded, so only redraw.
-  app.tab = function (name) {
-    try { history.pushState({ inApp: true }, "", name === "home" ? "#/organiser" : "#/organiser/" + name); }
+  app.tab = function (name, part) {
+    var hash = name === "home" ? "#/organiser" : "#/organiser/" + name + (part ? "/" + part : "");
+    try { history.pushState({ inApp: true }, "", hash); }
     catch (e) { console.warn("Address not updated", e); }
     readAddress();
     session.tab = name;
+    session.sub = part || "";
     app.render();
     window.scrollTo(0, 0);
   };

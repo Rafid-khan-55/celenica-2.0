@@ -26,7 +26,7 @@
         function (v) { at.newKind = v; show(); }));
     }
     var form = app.form([kinds, id, club, uses,
-      field("code", "Code (leave empty to make one)", { placeholder: "DUET50", autocomplete: "off" }), note],
+      field("code", "Code", { placeholder: "Made for you if empty", autocomplete: "off" }), note],
     "Save code", function (d) {
       return C.then(app.store.addAmbassador(d.memberId, d.uses, d.code, at.newKind, d.club), function (res) {
         if (res.ok) { at.adding = false; at.kind = "all"; }
@@ -94,10 +94,10 @@
       h("p", { class: "hint" }, "To use this, run database/8-ambassadors.sql and then database/9-clubs.sql in Supabase."));
     var shown = list.filter(function (a) { return at.kind === "all" || a.kind === at.kind; });
     return h("section", { class: "sheet" },
-      h("h2", null, "Ambassadors and clubs"),
-      h("div", { class: "row" },
-        C.ui.button(at.adding ? "Cancel" : "Add a code", function () { at.adding = !at.adding; app.render(); }, "small"),
-        C.ui.button("Money back list (all codes)", function () { download(app, ""); }, "quiet small")),
+      h("div", { class: "sheet-head" }, h("h2", null, "Ambassadors and clubs"),
+        h("div", { class: "row" },
+          C.ui.button(at.adding ? "Cancel" : "Add a code", function () { at.adding = !at.adding; app.render(); }, "small"),
+          C.ui.button("Money back list (all codes)", function () { download(app, ""); }, "quiet small"))),
       h("p", { class: "hint" }, "Anyone using a code gets part of that fee back after the contest. One code per registration. " +
         "Amounts are decided later, so these lists show who qualifies and what they paid."),
       at.adding ? addForm(app, at) : null,

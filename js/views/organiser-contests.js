@@ -21,7 +21,7 @@
           org.pay = { filter: "pending", contest: seg.id, page: 0, kept: {} };
           app.tab("pay");
         }, "small"),
-        C.ui.button("Download confirmed list", function () {
+        C.ui.button("Download list", function () {
           C.views.downloadCsv(app, "celenica-" + seg.id + "-confirmed.csv", function () {
             return store.toCsv(store.exportList(seg.id, "confirmed", C.views.listTicks(app, seg.id)));
           });
@@ -34,7 +34,7 @@
     var h = C.ui.h, stats = app.store.stats().segments;
     return h("div", { class: "stack" },
       h("p", { class: "hint" }, "A closed contest takes no new registrations. Existing ones stay. " +
-        "The list uses the columns you last ticked for that contest under Lists and settings."),
+        "Download list gives the confirmed people, with the columns you last ticked for that contest under Lists and settings."),
       h("div", { class: "cards" }, app.config.segments.map(function (seg, i) {
         return C.ui.safe(seg.name, function () { return card(app, seg, stats[i]); });
       })));

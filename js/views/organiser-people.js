@@ -25,8 +25,7 @@
       names.map(function (n) { return h("option", { value: n }, n); }));
     uni.value = at.uni;
     return h("section", { class: "sheet" },
-      h("h2", null, list.length + (list.length === 1 ? " person" : " people")),
-      uni,
+      h("div", { class: "sheet-head" }, h("h2", null, list.length + (list.length === 1 ? " person" : " people")), uni),
       shown.items.map(function (u) { return C.views.personRow(app, u); }),
       shown.nav);
   }
