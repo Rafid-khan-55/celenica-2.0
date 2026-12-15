@@ -15,17 +15,19 @@
 <body>
 <p class="demo-strip">Demo only. Data stays in this browser, sign-in is pretend, and no money should be sent.</p>
 <header class="top">
-  <div>
-    <h1>CELENCIA 2.0</h1>
-    <p id="dates"></p>
+  <div class="bar">
+    <button id="brand" class="brand" type="button">CELENCIA 2.0</button>
+    <nav id="menu" class="menu" aria-label="Main"></nav>
+    <div class="acct">
+      <button id="tab-organiser" type="button">Organiser</button>
+      <button id="tab-participant" type="button">Sign in</button>
+    </div>
   </div>
-  <nav aria-label="View">
-    <button id="tab-participant" type="button">Participant</button>
-    <button id="tab-organiser" type="button">Organiser</button>
-  </nav>
 </header>
+<div id="banner"></div>
 <main id="app"></main>
-<footer class="foot"><a href="privacy.html" target="_blank" rel="noopener">How we use your details</a></footer>
+<footer id="site-foot" class="foot"></footer>
+<nav id="tabs" class="bottom-tabs" aria-label="Main"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <!-- Order matters: each group only uses the groups above it. -->
@@ -43,6 +45,7 @@
 <script src="js/rules/solo.js"></script>
 <script src="js/rules/teams.js"></script>
 <script src="js/rules/organiser.js"></script>
+<script src="js/rules/notices.js"></script>
 <script src="js/rules/reports.js"></script>
 
 <script src="js/data/store.js"></script>
@@ -55,7 +58,11 @@
 <script src="js/ui/picker.js"></script>
 
 <script src="js/views/sign-in.js"></script>
+<script src="js/views/chrome.js"></script>
+<script src="js/views/contests.js"></script>
 <script src="js/views/home.js"></script>
+<script src="js/views/schedule.js"></script>
+<script src="js/views/notices.js"></script>
 <script src="js/views/profile.js"></script>
 <script src="js/views/payment-fields.js"></script>
 <script src="js/views/contest-fields.js"></script>
@@ -73,6 +80,7 @@
 <script src="js/views/organiser-payments.js"></script>
 <script src="js/views/organiser-people.js"></script>
 <script src="js/views/organiser-contests.js"></script>
+<script src="js/views/organiser-notices.js"></script>
 <script src="js/views/backup.js"></script>
 <script src="js/views/organiser-lists.js"></script>
 <script src="js/views/organiser-entry.js"></script>

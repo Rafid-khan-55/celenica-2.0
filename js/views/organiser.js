@@ -47,7 +47,7 @@
 
   var TABS = [["home", "Home", "organiserHome"], ["pay", "Payments", "organiserPayments"],
     ["people", "People", "organiserPeople"], ["contests", "Contests", "organiserContests"],
-    ["codes", "Ambassadors and clubs", "ambassadors"], ["more", "Lists and settings", "organiserLists"]];
+    ["codes", "Ambassadors and clubs", "ambassadors"], ["notices", "Notices", "organiserNotices"], ["more", "Lists and settings", "organiserLists"]];
 
   C.views.organiser = function (app) {
     var h = C.ui.h, org = C.views.organiserState(app);

@@ -8,7 +8,7 @@
       h("h2", null, "Sign in"),
       h("p", null, "Use your Google account. You get one Celencia ID for every contest."),
       C.ui.privacyNote(),
-      C.ui.button("Continue with Google", function () { app.store.signIn(); }));
+      C.ui.button("Continue with Google", function () { app.signInGoogle(); }));
     return h("div", { class: "sheet narrow" },
       h("h2", null, "Sign in"),
       h("p", { class: "hint" }, "The real site will use a Google sign-in button. In this demo, type any email."),

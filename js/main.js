@@ -7,6 +7,8 @@
     view: "participant",
     me: null,        // signed-in participant ID
     newEmail: null,  // signed in, but no profile yet
+    page: "home",    // participant page: home, contests, schedule, notices, signin, pass or contest
+    filter: "all",   // contest filter on the home and Contests pages: all, solo or team
     contest: null,   // contest page being viewed, taken from the address (#/contest/id)
     editing: false,  // profile edit form open
     editingAnswers: false,
@@ -15,16 +17,18 @@
     sub: ""          // part of "Lists and settings" that is open: lists, universities or access
   };
   // Every screen has an address, so the phone's back button works:
-  // #/  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
+  // #/  #/contests  #/schedule  #/notices  #/signin  #/pass  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
   function readAddress() {
     var hash = location.hash;
     var contest = hash.match(/^#\/contest\/(.+)$/);
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
-    var tab = hash.match(/^#\/organiser\/(pay|people|contests|codes|more)$/);
+    var tab = hash.match(/^#\/organiser\/(pay|people|contests|codes|notices|more)$/);
+    var page = hash.match(/^#\/(contests|schedule|notices|signin|pass)$/);
     var part = hash.match(/^#\/organiser\/more\/(lists|universities|access)$/);
     session.tab = part ? "more" : tab ? tab[1] : "home";
     session.sub = part ? part[1] : "";
     session.view = /^#\/(organiser|manage)/.test(hash) ? "organiser" : "participant";
+    session.page = contest ? "contest" : page ? page[1] : "home";
     session.contest = contest ? decodeURIComponent(contest[1]) : null;
     session.manage = manage ? { type: manage[1], id: decodeURIComponent(manage[2]) } : null;
     session.editing = session.editingAnswers = false;
@@ -50,8 +54,9 @@
     });
     var name = session.view === "organiser"
         ? (session.manage ? (session.manage.type === "entry" ? "manageEntry" : "managePerson") : "organiser")
-      : session.me ? (session.contest ? "contest" : "dashboard")
-      : session.newEmail ? "profile" : "home";
+      : session.newEmail && (session.page === "pass" || session.page === "signin") ? "profile"
+      : session.page === "pass" || session.page === "signin" ? (session.me ? "dashboard" : "signIn")
+      : session.page === "contest" ? "contest" : session.page;
     if (live && session.view === "organiser") {
       if (!app.store.email) name = "signIn";
       else if (!role) name = "noAccess";
@@ -64,6 +69,7 @@
     // The organiser page has a low header, to leave room for the work.
     document.body.classList.toggle("organising", session.view === "organiser");
     document.body.classList.toggle("home", name === "home" && !problem && !loading);
+    C.views.chrome(app);
     document.getElementById("app").replaceChildren(screen);
   };
 
@@ -75,8 +81,16 @@
     });
   };
   // Live site: fetch this screen's data again, then draw it. (The demo only needs to draw.)
+  var QUICK = { home: 1, contests: 1, schedule: 1, notices: 1 };   // pages that need nothing from the person's account
+  var loadedFor = null;
   app.refresh = function () {
     if (!live) return app.render();
+    if (loadedFor === "participant" && session.view === "participant" && QUICK[session.page]) {
+      // Show what we have, then quietly fetch the newest notices and contests.
+      app.render();
+      app.store.refreshPublic().then(function (changed) { if (changed && !loading) app.render(); }, function () { /* keep what is shown */ });
+      return;
+    }
     var mine = ++loads;
     loading = true; problem = null;
     app.render();
@@ -87,6 +101,7 @@
         session.newEmail = me ? null : app.store.email;
       }
       loading = false;
+      loadedFor = session.view;
       app.render();
     }).catch(function (e) {
       if (mine !== loads) return;
@@ -104,7 +119,12 @@
     var user = app.store.findUserByEmail(email);
     session.me = user ? user.id : null;
     session.newEmail = user ? null : C.text.email(email);
-    app.render();
+    app.go("#/pass", true);
+  };
+  // Google takes the person away from the site and back to its front page, so remember to open their pass then.
+  app.signInGoogle = function () {
+    if (session.view === "participant") try { sessionStorage.setItem("celencia-after-signin", "1"); } catch (e) { /* storage blocked */ }
+    return app.store.signIn();
   };
   // The only way to change screen. `replace` swaps the current history entry instead of adding one.
   app.go = function (hash, replace) {
@@ -149,20 +169,20 @@
   };
 
   function listen() {
-    ["participant", "organiser"].forEach(function (v) {
-      document.getElementById("tab-" + v).addEventListener("click", function () {
-        if (session.org) session.org.q = "";   // a fresh visit starts without the last search
-        app.go(v === "organiser" ? "#/organiser" : "#/");
-      });
+    document.getElementById("brand").addEventListener("click", function () { app.go("#/"); });
+    document.getElementById("tab-organiser").addEventListener("click", function () {
+      if (session.org) session.org.q = "";   // a fresh visit starts without the last search
+      app.go("#/organiser");
+    });
+    document.getElementById("tab-participant").addEventListener("click", function () {
+      var known = session.me || session.newEmail;
+      app.go(session.view === "organiser" ? (known ? "#/pass" : "#/") : known ? "#/pass" : "#/signin");
     });
     window.addEventListener("popstate", function () {
       readAddress();
       app.refresh();
       window.scrollTo(0, 0);
     });
-  }
-  function dates(text) {
-    document.getElementById("dates").textContent = text + " Event day " + CONFIG.eventDay + ".";
   }
   function broken(e) {
     console.error(e);
@@ -171,7 +191,6 @@
 
   function startDemo() {
     app.store = C.createStore(CONFIG, C.storage.load(CONFIG), C.storage.save);
-    dates("Registration " + CONFIG.registrationWindow + ".");
     listen();
     readAddress();
     app.render();
@@ -187,12 +206,17 @@
     readAddress();
     app.render();
     app.store.start().then(function () {
-      dates(CONFIG.closesOn ? "Registration closes " + C.text.date(CONFIG.closesOn) + "." : "");
       if (/X/.test(CONFIG.payTo)) {
         strip.hidden = false;
         strip.textContent = "Test version. Do not send money.";
       }
       if (failed) C.ui.toast("Sign-in failed: " + decodeURIComponent(failed[1].replace(/\+/g, " ")));
+      var fresh = false;   // just back from Google
+      try { fresh = sessionStorage.getItem("celencia-after-signin") === "1"; sessionStorage.removeItem("celencia-after-signin"); } catch (e) { /* storage blocked */ }
+      if (fresh && app.store.email && session.view === "participant" && session.page === "home") {
+        try { history.replaceState({ inApp: false }, "", "#/pass"); } catch (e) { /* address not updated */ }
+        readAddress();
+      }
       listen();
       app.refresh();
     }).catch(function (e) {

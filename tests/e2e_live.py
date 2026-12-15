@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -94,6 +94,7 @@ def sign_in(email):
 def switch(email):
     page.evaluate("localStorage.removeItem('fake-email')")
     page.goto(SITE)
+    page.click("#tab-participant")
     page.wait_for_selector("text=Continue with Google")
     sign_in(email)
 
@@ -124,11 +125,11 @@ def pay_row(trx):
 
 def open_contest(cid):
     page.click(f"[data-contest={cid}]")
-    page.wait_for_selector(".page")
+    page.wait_for_selector(".cols")
 
 
 def home():
-    page.click("text=Back to my profile")
+    page.click("#tab-participant")
     page.wait_for_selector(".pass")
 
 
@@ -144,6 +145,11 @@ with sync_playwright() as p:
     page.route("https://fonts.googleapis.com/**", lambda r: r.abort())
 
     page.goto(SITE)
+    check("visitor sees the home page with its contests", see("Get your Celencia ID") and page.locator(".ccard").count() == 6)
+    check("home page shows the sample notice board empty", page.locator("button.latest").count() == 0 and page.locator("#banner button").count() == 0)
+    page.click("#menu >> text=Notices") if page.locator("#menu").is_visible() else page.click("#tabs >> text=Notices")
+    check("the Notices page says there are none", see("No notices yet."))
+    page.click("#tab-participant")
     check("visitor gets the Google button", see("Continue with Google"))
     check("visitor has no organiser tab", page.locator("#tab-organiser").is_hidden())
     check("test banner is shown", "Do not send money" in page.inner_text(".demo-strip"))
@@ -210,6 +216,20 @@ with sync_playwright() as p:
     check("admin lands on the home section", see("Waiting for you"))
     tab("Payments")
     check("admin sees the payments", see("TRX00000002"))
+    tab("Notices")
+    page.fill("[name=notice]", "Registration closes tonight")
+    page.check("[name=important]")
+    page.click("button:text-is('Publish')")
+    check("admin posts an important notice", see("Registration closes tonight", ".noticerow"))
+    with psycopg.connect(dbname=DB) as c:
+        check("it is saved as important", c.execute("select important from app.notices").fetchone()[0] is True)
+    page.click("#tab-participant")
+    check("the yellow banner shows on the public pages", see("Registration closes tonight", "#banner"))
+    page.click("#tab-organiser")
+    tab("Notices")
+    page.locator(".noticerow button").click()
+    page.locator(".noticerow button").click()
+    check("the admin can remove it", see("Nothing published yet."))
     switch("n@x.com")
     check("new person for the university check", see("Create your profile"))
     page.fill("[name=name]", "Nadia Unlisted")
@@ -447,12 +467,13 @@ with sync_playwright() as p:
     with psycopg.connect(dbname=DB) as c:
         check("and reopens it", c.execute("select open from app.contests where id = 'quiz'").fetchone()[0] is True)
     page.click("button:text-is('Sign out')")
-    check("sign out", see("Continue with Google"))
+    check("sign out", see("Get your Celencia ID"))
 
     # a shared link: the code survives sign-in and fills the box
     page.goto(SITE + "?ref=fix9")
-    page.wait_for_selector("text=Continue with Google")
+    page.wait_for_selector("text=Get your Celencia ID")
     page.goto(SITE)   # Google sends people back without the ?ref part
+    page.click("#tab-participant")
     page.wait_for_selector("text=Continue with Google")
     sign_in("c@x.com")
     page.wait_for_selector(".pass")
@@ -549,6 +570,7 @@ with sync_playwright() as p:
                 check(f"{tag} {file} has no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
     page.goto(SITE + "?demo")
+    page.click("#tab-participant")
     check("?demo still opens the demo", see("Or open a sample account"))
     check("no script errors", not errors)
     browser.close()

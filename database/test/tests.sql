@@ -29,7 +29,7 @@ select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',
   'visitors can run public_info and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 39, 'signed-in people get exactly the 39 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 41, 'signed-in people get exactly the 41 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -298,3 +298,26 @@ reset role; set role anon; select t.as(null);
 select t.fails('select admin_backup()', 'permission denied', 'visitors cannot take a backup');
 reset role;
 select t.ok((select event_name from app.settings) = 'CELENCIA 2.0', 'the event name is spelled CELENCIA');
+
+-- the notice board
+reset role; set role anon; select t.as(null);
+select t.ok(jsonb_array_length(public_info() -> 'notices') = 0, 'a visitor sees an empty notice board at first');
+select t.fails($q$select admin_add_notice('Hello', false)$q$, 'permission denied', 'visitors cannot post a notice');
+reset role; set role authenticated; select t.as('a@x.com');
+select t.fails($q$select admin_add_notice('Hello', false)$q$, 'do not have access', 'participants cannot post a notice');
+select t.fails($q$select admin_remove_notice(1)$q$, 'do not have access', 'or remove one');
+select t.as('admin@x.com');
+select admin_add_notice('  Rulebooks are out  ', false);
+select admin_add_notice('Registration closes tonight', true);
+select t.fails($q$select admin_add_notice('   ', false)$q$, 'Type the notice', 'an empty notice is refused');
+select t.fails($q$select admin_add_notice(repeat('x', 301), false)$q$, 'Type the notice', 'a very long notice is refused');
+reset role; set role anon; select t.as(null);
+select t.ok(jsonb_array_length(public_info() -> 'notices') = 2, 'a visitor sees both notices');
+select t.ok(public_info() -> 'notices' -> 0 ->> 'text' = 'Registration closes tonight' and (public_info() -> 'notices' -> 0 ->> 'important')::boolean, 'the newest comes first and keeps its important flag');
+select t.ok(public_info() -> 'notices' -> 1 ->> 'text' = 'Rulebooks are out', 'text is trimmed');
+reset role; set role authenticated; select t.as('admin@x.com');
+select admin_remove_notice((public_info() -> 'notices' -> 0 ->> 'id')::int);
+select t.fails($q$select admin_remove_notice(99999)$q$, 'already gone', 'removing a missing notice says so');
+reset role;
+select t.ok((select count(*) from app.notices) = 1, 'the admin can remove a notice');
+select t.ok((select count(*) from app.audit_log where what = 'notices') = 3, 'history shows notices added and removed');

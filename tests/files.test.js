@@ -14,7 +14,8 @@ test("every file linked in index.html exists", () => {
 });
 test("the privacy page exists and its style files do too", () => {
   const page = fs.readFileSync(path.join(root, "privacy.html"), "utf8");
-  assert.ok(html.includes('href="privacy.html"'), "index.html does not link the privacy page");
+  const footer = fs.readFileSync(path.join(root, "js/views/chrome.js"), "utf8");   // the footer is built there
+  assert.ok(footer.includes('href: "privacy.html"'), "the footer does not link the privacy page");
   [...page.matchAll(/href="(css\/[^"]+)"/g)].forEach((m) => assert.ok(fs.existsSync(path.join(root, m[1])), m[1] + " is missing"));
 });
 test("every js and css file is linked in index.html", () => {

@@ -14,6 +14,24 @@ var CONFIG = {
     url: "https://iydxebqkuzlkdxdzghhn.supabase.co",
     key: "sb_publishable_x8vNq_MG4VGFFa-uFLDL2w_hNvXEfBD"
   },
+  // Text shown on the public pages. Replace the [bracketed] parts with the real ones, then push.
+  site: {
+    department: "[Department]",          // "National inter-university competition by [Department], BUET", and the footer
+    contactEmail: "[contact email]",     // footer: Questions
+    facebookUrl: "",                     // footer: the link to your Facebook page, like https://www.facebook.com/yourpage
+    // Sponsors and partners: a name, or { name: "...", logo: "https://.../logo.png", url: "https://..." }. Empty list hides the section.
+    sponsors: ["Title sponsor", "Sponsor", "Sponsor", "Partner club"],
+    faqs: [
+      ["Who can take part?", "University students from anywhere in the country."],
+      ["Can I join more than one contest?", "Yes. You keep one ID for all of them."],
+      ["How do I pay?", "Send the fee by bKash or Nagad, then enter your number and transaction ID."]
+    ],
+    // The Schedule page lists the contests by time. These are added before and after them.
+    daybefore: [{ time: "TBA", name: "Gates open and check in", venue: "" }],
+    dayafter: [{ time: "TBA", name: "Prize giving", venue: "" }],
+    venue: { name: "BUET, Dhaka", detail: "[Building and gate]", mapImage: "", mapUrl: "https://www.google.com/maps/search/?api=1&query=BUET+Dhaka",
+             bring: "Bring your student ID card." }
+  },
   idPrefix: "CEL-",
   payTo: "01XXXXXXXXX",            // demo placeholder, not a real number
   tshirtSizes: ["S", "M", "L", "XL", "XXL"],

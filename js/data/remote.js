@@ -18,6 +18,9 @@
     config.closes = s.registration_closes && new Date(s.registration_closes);
     config.closesOn = dhakaDate(s.registration_closes);
     config.universities = info.universities;
+    config.notices = (info.notices || []).map(function (n) {
+      return { id: n.id, text: n.text, important: !!n.important, madeAt: n.made_at };
+    });
     config.tokenPer = s.token_per || "entry";
     config.segments = info.contests.map(function (c) {
       return { id: c.id, name: c.name, type: c.type, fee: c.fee, maxMembers: c.max_members, minMembers: c.min_members,
@@ -144,7 +147,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run database/9-clubs.sql in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (12-notices.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }
@@ -201,6 +204,17 @@
         return null;
       });
     };
+    // Notices come with the public information. refreshPublic fetches it again quietly, and says if anything changed.
+    store.notices = function () { return config.notices || []; };
+    store.refreshPublic = function () {
+      var before = JSON.stringify([config.notices, config.segments]);
+      return call("public_info").then(function (info) {
+        C.applyServerConfig(config, info);
+        return JSON.stringify([config.notices, config.segments]) !== before;
+      });
+    };
+    store.addNotice = function (text, important) { return change("admin_add_notice", { body: text, important: !!important }); };
+    store.removeNotice = function (id) { return change("admin_remove_notice", { notice: id }); };
     store.addStaff = function (email, role) { return change("add_staff", { email: email, role: role }); };
     store.removeStaff = function (email) { return change("remove_staff", { email: email }); };
 

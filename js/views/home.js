@@ -1,4 +1,4 @@
-// Screen: the home page, shown before sign-in. Banner, contests, key dates, how to register, and the sign-in box.
+// Screen: the home page, for everyone. Banner, contests, key dates, sponsors and common questions.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -37,7 +37,7 @@
     var list = [
       [config.opens ? parts(config.opens) : window && parts(window[1], year), "Registration opens"],
       [config.closes ? parts(config.closes) : window && parts(window[2], year), "Registration closes"],
-      [parts(config.editAnswersUntil), "Last day to edit your answers"],
+      [parts(config.editAnswersUntil), "Last day to edit answers and send files"],
       [event, "Event day"]
     ].filter(function (x) { return x[0]; });
     return list.sort(function (a, b) { return utc(a[0]) - utc(b[0]); }).map(function (x) {
@@ -45,61 +45,39 @@
     });
   }
 
-  function scrollTo(id) {
-    var el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  var WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  function tagline(cfg) {
+    var n = cfg.segments.length, event = parts(cfg.eventDay);
+    var day = event ? DAYS[new Date(utc(event)).getUTCDay()] + " " : "";
+    return (n ? (WORDS[n] || n) + (n === 1 ? " contest" : " contests") + ", one day, one ID. " : "") + day + cfg.eventDay + " at BUET.";
   }
 
   function hero(app) {
-    var cfg = app.config, days = daysToEvent(cfg);
+    var cfg = app.config, s = app.session, days = daysToEvent(cfg), site = cfg.site || {};
     var closes = cfg.closesOn ? "Registration closes " + C.text.date(cfg.closesOn) : cfg.registrationWindow ? "Registration " + cfg.registrationWindow : "";
-    var n = cfg.segments.length;
+    var go = function () { app.go(s.me || s.newEmail ? "#/pass" : "#/signin"); };
     return h("section", { class: "hero" },
       h("div", { class: "hero-text" },
-        h("p", { class: "eyebrow" }, "National inter-university competition, hosted by BUET"),
+        h("p", { class: "eyebrow" }, "National inter-university competition" + (site.department ? " by " + site.department + ", BUET" : ", hosted by BUET")),
         h("h2", { class: "big" }, "CELENCIA", h("br"), "2.0"),
-        h("p", { class: "lead" }, (n ? n + (n === 1 ? " contest" : " contests") + ", one ID. " : "") + cfg.eventDay + " at BUET."),
+        h("p", { class: "lead" }, tagline(cfg)),
         h("div", { class: "row" },
-          C.ui.button("Get your Celencia ID", function () { scrollTo("sign-in-box"); }, "light"),
-          C.ui.button("See the contests", function () { scrollTo("contests-box"); }, "ghost"))),
+          C.ui.button(s.me ? "Open my pass" : s.newEmail ? "Make my ID" : "Get your Celencia ID", go, "light"),
+          C.ui.button("See the contests", function () { app.go("#/contests"); }, "ghost"))),
       h("div", { class: "idcard-wrap" }, h("div", { class: "idcard" },
         h("div", { class: "slot" }),
         days === null ? null : [h("div", { class: "days" }, String(days)), h("div", { class: "days-text" }, days === 1 ? "day to the event" : "days to the event")],
-        h("div", { class: "code" }, cfg.idPrefix + "?????"),
+        h("div", { class: "code" }, s.me || cfg.idPrefix + "?????"),
         closes ? h("div", { class: "foot" }, closes) : null)));
   }
 
-  function contestCard(seg) {
-    var kind = seg.type === "team" ? "Team of up to " + seg.maxMembers : "Individual";
-    var time = seg.date ? seg.date.split(",").pop().trim() : "";
-    var where = [time, seg.venue].filter(Boolean).join(", ");
-    return h("li", { class: "ccard" },
-      h("div", { class: "ctop" }, h("span", null, kind),
-        h("strong", null, "৳" + seg.fee, seg.type === "team" ? h("small", null, " per team") : null)),
-      h("h3", null, seg.name),
-      seg.about ? h("p", null, seg.about) : null,
-      h("div", { class: "cfoot" }, h("span", null, where),
-        seg.open === false ? h("span", { class: "status rejected" }, "Closed") : null));
-  }
-
-  function contests(app) {
-    var segs = app.config.segments, filter = "all";
-    var list = h("ul", { class: "cgrid" });
-    var chips = h("div", { class: "row" });
-    function draw() {
-      list.replaceChildren.apply(list, segs.filter(function (s) { return filter === "all" || s.type === (filter === "team" ? "team" : "solo"); }).map(contestCard));
-      chips.replaceChildren.apply(chips, [["all", "All"], ["solo", "Individual"], ["team", "Team"]].map(function (f) {
-        return h("button", { type: "button", class: "chip", "aria-pressed": String(filter === f[0]),
-          onclick: function () { filter = f[0]; draw(); } }, f[1]);
-      }));
-    }
-    draw();
-    if (!segs.length) return h("section", { id: "contests-box" }, h("h2", null, "Contests"),
-      h("p", { class: "hint" }, "The contests will be listed here soon."));
-    return h("section", { id: "contests-box" },
-      h("div", { class: "sheet-head" }, h("h2", null, "Contests"), segs.some(function (s) { return s.type === "team"; }) &&
-        segs.some(function (s) { return s.type !== "team"; }) ? chips : null),
-      list);
+  function latest(app) {
+    var n = app.store.notices().filter(function (x) { return !x.important; })[0];
+    if (!n) return null;
+    return h("button", { type: "button", class: "latest", onclick: function () { app.go("#/notices"); } },
+      h("strong", null, "Latest notice:"), " " + n.text, h("u", null, "All notices"));
   }
 
   function dates(app) {
@@ -108,26 +86,51 @@
     return h("section", null, h("h2", null, "Dates to remember"),
       h("div", { class: "keydates" }, list.map(function (d) {
         return h("div", { class: d.event ? "event" : null }, h("b", null, d.date), h("span", null, d.what));
+      })),
+      C.ui.button("Full schedule and venue", function () { app.go("#/schedule"); }, "quiet"));
+  }
+
+  // Each is a name, or { name, logo, url }.
+  function sponsors(app) {
+    var list = (app.config.site || {}).sponsors || [];
+    if (!list.length) return null;
+    return h("section", null, h("h2", null, "Sponsors and partners"),
+      h("div", { class: "sponsors" }, list.map(function (x) {
+        var item = typeof x === "string" ? { name: x } : x;
+        if (item.logo && /^https:\/\//.test(item.logo)) {
+          var img = h("img", { src: item.logo, alt: item.name || "Sponsor" });
+          return item.url && /^https:\/\//.test(item.url)
+            ? h("a", { class: "logo", href: item.url, target: "_blank", rel: "noopener" }, img) : h("div", { class: "logo" }, img);
+        }
+        return h("div", null, item.name);
       })));
   }
 
-  function steps() {
-    return h("section", null, h("h2", null, "How it works"),
-      h("ol", { class: "steps" },
-        h("li", null, h("b", null, "1"), h("h3", null, "Sign in with Google"), h("p", null, "You get one Celencia ID that works for every contest.")),
-        h("li", null, h("b", null, "2"), h("h3", null, "Fill in your profile"), h("p", null, "Your name, university, student ID, phone number and T-shirt size.")),
-        h("li", null, h("b", null, "3"), h("h3", null, "Pick contests and pay"), h("p", null, "Send the fee by bKash or Nagad and enter the transaction ID. The organisers check it and confirm your place."))));
+  function faq(app) {
+    var list = (app.config.site || {}).faqs || [];
+    if (!list.length) return null;
+    var open = -1, box = h("div", { class: "faq" });
+    function draw() {
+      box.replaceChildren.apply(box, list.map(function (x, i) {
+        return h("div", null,
+          h("button", { type: "button", "aria-expanded": String(open === i), onclick: function () { open = open === i ? -1 : i; draw(); } },
+            h("span", null, x[0]), h("span", { "aria-hidden": "true" }, open === i ? "-" : "+")),
+          open === i ? h("p", null, x[1]) : null);
+      }));
+    }
+    draw();
+    return h("section", null, h("h2", null, "Common questions"), box);
   }
 
   C.views.home = function (app) {
     var safe = C.ui.safe;
     return h("div", null,
       safe("banner", function () { return hero(app); }),
+      safe("latest notice", function () { return latest(app); }),
       h("div", { class: "wrap" },
-        safe("contest list", function () { return contests(app); }),
+        safe("contest list", function () { return C.views.contestsSection(app, "h2"); }),
         safe("key dates", function () { return dates(app); }),
-        h("div", { class: "split" },
-          steps(),
-          h("div", { id: "sign-in-box" }, safe("sign in", function () { return C.views.signIn(app); })))));
+        safe("sponsors", function () { return sponsors(app); }),
+        safe("common questions", function () { return faq(app); })));
   };
 })(globalThis.Celenica = globalThis.Celenica || {});
