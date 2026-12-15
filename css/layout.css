@@ -1,11 +1,17 @@
 /* Where things sit on the page, including phone widths. */
 .demo-strip { margin: 0; padding: 6px 16px; background: var(--ink); color: #fff; font-size: 13px; text-align: center; }
-.top { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between;
-  padding: 28px max(16px, calc((100% - 1040px) / 2)) 20px; background: var(--cobalt); color: #fff; }
-.top p { margin: 8px 0 0; }
+.top { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between;
+  padding: 22px max(16px, calc((100% - 1040px) / 2)) 18px; background: var(--hero); color: #fff; }
+.top h1 { font-size: clamp(26px, 5vw, 34px); }
+.top p { margin: 6px 0 0; }
+/* The dotted pattern that fades in towards the bottom right. Used on the header, the home banner and the footer. */
+.top::before, .hero::before, footer.foot::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(circle, rgba(190, 170, 255, .38) 1.6px, transparent 2.2px); background-size: 13px 13px;
+  -webkit-mask-image: linear-gradient(170deg, transparent 45%, #000); mask-image: linear-gradient(170deg, transparent 45%, #000); }
+.top > *, .hero > *, footer.foot > * { position: relative; }
 nav { display: flex; gap: 6px; }
 nav button { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.5); }
-nav button[aria-current="page"] { background: var(--marigold); border-color: var(--marigold); color: var(--ink); }
+nav button[aria-current="page"] { background: #d3c6ff; border-color: #d3c6ff; color: var(--ink); }
 main { max-width: 1072px; margin: 0 auto; padding: 28px 16px 64px; }
 
 .narrow { max-width: 480px; margin: 0 auto; }

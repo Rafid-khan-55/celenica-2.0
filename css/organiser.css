@@ -9,7 +9,7 @@ body.organising .top p { display: none; }
 nav.tabs { flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
 nav.tabs button.tab { background: transparent; color: var(--muted); border: 0; border-bottom: 4px solid transparent;
   border-radius: 0; padding: 10px 12px; }
-nav.tabs button.tab[aria-current="page"] { background: transparent; color: var(--ink); border-color: var(--marigold); }
+nav.tabs button.tab[aria-current="page"] { background: transparent; color: var(--ink); border-color: var(--focus); }
 
 button.chip { background: #fff; color: var(--cobalt); border-radius: 22px; padding: 6px 16px; }
 button.chip[aria-pressed="true"] { background: var(--cobalt); color: #fff; }
@@ -23,11 +23,11 @@ button.ok { background: var(--ok); border-color: var(--ok); }
 .organiser .headline > div b { font-size: 44px; line-height: 1.15; }
 .organiser .headline > div span { display: block; }
 .organiser .headline > div:first-child { background: var(--ink); border-color: var(--ink); color: #fff; }
-.organiser .headline > div:first-child b { color: var(--marigold); }
+.organiser .headline > div:first-child b { color: #d3c6ff; }
 .organiser .headline > div:first-child span { color: #fff; }
 button.todo { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left;
-  background: var(--paper); color: var(--ink); border: 0; margin-top: 10px; padding: 12px 16px; min-height: 52px; font-weight: 400; }
-button.todo.first { background: #fdebc0; }
+  background: #fff; color: var(--ink); border: 0; margin-top: 10px; padding: 12px 16px; min-height: 52px; font-weight: 400; }
+button.todo.first { background: #e6e1f7; }
 .glance th:not(:first-child), .glance td:not(:first-child) { text-align: right; }
 .glance td:first-child { font-weight: 700; }
 

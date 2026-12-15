@@ -7,11 +7,11 @@
 
 /* The participant pass is the one bold object on the page. */
 .pass { background: var(--ink); color: #fff; border-radius: 18px; overflow: hidden; text-align: center; }
-.pass .slot { width: 64px; height: 12px; border-radius: 8px; background: var(--paper); margin: 14px auto 18px; }
+.pass .slot { width: 64px; height: 12px; border-radius: 8px; background: rgba(255,255,255,.85); margin: 14px auto 18px; }
 .pass .who { padding: 0 20px 20px; }
 .pass h2 { font-size: 24px; overflow-wrap: anywhere; }
 .pass p { margin: 2px 0; color: var(--on-ink-muted); }
-.pass .code { background: var(--marigold); color: var(--ink); padding: 18px 8px; font: 800 44px/1 var(--display); letter-spacing: .02em; }
+.pass .code { background: var(--btn); color: #fff; padding: 18px 8px; font: 800 44px/1 var(--display); letter-spacing: .02em; }
 .pass .foot { padding: 14px 20px 20px; font-size: 14px; }
 
 /* Status labels */
@@ -19,12 +19,12 @@
 .status.pending { background: #fdebc0; color: #5c3d00; }
 .status.verified, .status.accepted { background: #cfeee2; color: #07503d; }
 .status.rejected, .status.declined { background: #f9d9d6; color: #82160f; }
-.status.invited { background: #dfe4f8; color: #1d2c80; }
+.status.invited { background: #e6e1f7; color: #3b2486; }
 
 /* Team member list and payment box */
 ul.plain { list-style: none; padding: 0; margin: 12px 0; }
 ul.plain li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.paybox { border-left: 4px solid var(--marigold); padding-left: 14px; margin-top: 18px; }
+.paybox { border-left: 4px solid var(--accent); padding-left: 14px; margin-top: 18px; }
 
 /* Organiser headline numbers */
 .headline { display: flex; flex-wrap: wrap; gap: 40px; margin-bottom: 24px; }
@@ -66,7 +66,7 @@ li.payment { flex-wrap: wrap; }
 .choices li.hint { padding: 6px 8px; margin: 0; }
 .choices button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink);
   font-weight: 400; padding: 8px; }
-.choices button:hover, .choices button:focus-visible { background: var(--paper); }
+.choices button:hover, .choices button:focus-visible { background: var(--card); }
 .choices button.missing { color: var(--cobalt); font-weight: 700; }
 
 /* A university waiting for approval */
@@ -82,8 +82,29 @@ li.payment { flex-wrap: wrap; }
 input.uses { width: 7em; }
 
 /* Privacy note page and the link to it */
-.foot { text-align: center; padding: 0 16px 24px; font-size: 14px; }
+footer.foot { position: relative; overflow: hidden; text-align: center; padding: 26px 16px 30px; font-size: 14px;
+  background: var(--hero); color: var(--on-ink-muted); }
+footer.foot a { color: #fff; }
 .prose h3 { margin-top: 22px; }
 .prose ul { padding-left: 20px; }
 .prose li { margin: 4px 0; }
 .top a.back { color: #fff; }
+
+/* Home page, before sign-in */
+.hero { position: relative; overflow: hidden; border-radius: 18px; padding: 36px 28px 32px; color: #fff; background: var(--hero); }
+.hero .eyebrow { margin: 0 0 8px; color: #d3c6ff; font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+.hero h2 { font: 800 clamp(30px, 6vw, 46px)/1.05 var(--display); margin: 0 0 12px; letter-spacing: -.02em; }
+.hero p { margin: 0; max-width: 34em; color: var(--on-ink-muted); }
+.hero .row { margin-top: 22px; }
+button.light { background: #fff; border-color: #fff; color: var(--ink); }
+button.ghost { background: transparent; border-color: rgba(255, 255, 255, .6); color: #fff; }
+.steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
+.steps li { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.steps b { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; margin-bottom: 8px;
+  background: var(--btn); color: #fff; font: 800 16px/1 var(--display); }
+.steps h3 { font-size: 18px; }
+.steps p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+ul.contests li.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; display: flex; flex-wrap: wrap;
+  gap: 8px; align-items: center; justify-content: space-between; }
+ul.contests li.card strong { display: block; font: 500 20px/1.3 var(--display); }
+ul.contests li.card small { display: block; color: var(--muted); font-size: 14px; }

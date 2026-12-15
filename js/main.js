@@ -51,7 +51,7 @@
     var name = session.view === "organiser"
         ? (session.manage ? (session.manage.type === "entry" ? "manageEntry" : "managePerson") : "organiser")
       : session.me ? (session.contest ? "contest" : "dashboard")
-      : session.newEmail ? "profile" : "signIn";
+      : session.newEmail ? "profile" : "home";
     if (live && session.view === "organiser") {
       if (!app.store.email) name = "signIn";
       else if (!role) name = "noAccess";

@@ -1,8 +1,14 @@
-/* Colours and fonts. Change the look here first. */
+/* Colours and fonts. Change the look here first.
+   Navy and violet, from last year's event blue #1d2d56. The loud yellow is only for important notices. */
 :root {
-  --ink: #141a3a; --cobalt: #2338a8; --paper: #eef1fa; --card: #ffffff;
-  --marigold: #f5ad14; --ok: #0d6e55; --bad: #b0271f; --muted: #575e7d; --line: #cdd3ea;
-  --on-ink-muted: #c6ccee;
+  --ink: #1d2d56; --cobalt: #5236a0; --paper: #ffffff; --card: #f4f3fb;
+  --ok: #0d6e55; --bad: #b0271f; --muted: #545c76; --line: #dcd9ee;
+  --on-ink-muted: #cfd3ef;
+  --accent: #a78bfa;            /* marks the current tab on dark backgrounds */
+  --focus: #6d4fd1;             /* keyboard focus ring on light backgrounds */
+  --loud: #ffc21a;              /* important notices only */
+  --btn: linear-gradient(90deg, #66408c, #33509c);
+  --hero: linear-gradient(160deg, #1d2d56 25%, #33367a 65%, #5d3b7e);
   --display: "Bricolage Grotesque", "Segoe UI", sans-serif;
   --body: "Figtree", "Segoe UI", sans-serif;
 }

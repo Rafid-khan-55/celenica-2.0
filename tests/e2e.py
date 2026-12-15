@@ -20,6 +20,14 @@ with sync_playwright() as p:
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.goto(URL)
 
+    # The home page, before anyone signs in: banner, the contests (not clickable), the steps and the sign-in box.
+    check("home page shows the banner and the sign-in box", page.locator(".hero").count() == 1 and page.locator("#sign-in-box [name=email]").count() == 1)
+    check("home page lists every contest", page.locator("#contests-box li.card").count() == 6 and page.locator("#contests-box button").count() == 0)
+    check("home page explains the three steps", page.locator("ol.steps li").count() == 3)
+    page.click("text=See the contests")
+    page.wait_for_timeout(600)
+    check("the banner buttons scroll and keep the address", page.evaluate("location.hash") in ("", "#/"))
+
     def sign_in(email):
         page.fill("[name=email]", email)
         page.click("text=Continue")
