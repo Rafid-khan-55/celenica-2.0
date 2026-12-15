@@ -63,6 +63,7 @@
       : C.ui.safe(name, function () { return C.views[name](app); });
     // The organiser page has a low header, to leave room for the work.
     document.body.classList.toggle("organising", session.view === "organiser");
+    document.body.classList.toggle("home", name === "home" && !problem && !loading);
     document.getElementById("app").replaceChildren(screen);
   };
 
