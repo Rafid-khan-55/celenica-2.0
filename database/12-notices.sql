@@ -1,6 +1,7 @@
 -- Notice board. Run once, in the Supabase SQL editor, after 11-event-name.sql. Safe to run again.
 -- Anyone can read the newest notices (they come with the rest of the public information).
 -- Only the admin can add or remove one. An "important" notice also shows as a yellow banner on every page.
+-- (13-notice-details.sql then gives each notice a heading and details. If you run this file again later, run 13 again after it.)
 
 create table if not exists app.notices (
   id int generated always as identity primary key,

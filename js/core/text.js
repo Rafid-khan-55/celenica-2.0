@@ -10,6 +10,28 @@
   C.text = {
     ascii: ascii,
     collapse: function (s) { return String(s || "").trim().replace(/\s+/g, " "); },
+    // Several lines of typed text: line breaks stay, spaces at line ends and runs of blank lines are tidied.
+    lines: function (s) {
+      return String(s || "").replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    },
+    // Typed text cut into plain pieces and web links: [{ text }, { text, href }]. Only http and https addresses become links.
+    // A bare address is a link, and [a word](https://address) shows the word instead.
+    links: function (s) {
+      var out = [], last = 0, m, text = String(s || "");
+      var re = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]*[^\s<.,;:!?)\]])/g;
+      while ((m = re.exec(text))) {
+        if (m.index > last) out.push({ text: text.slice(last, m.index) });
+        out.push(m[1] ? { text: m[1], href: m[2] } : { text: m[3], href: m[3] });
+        last = re.lastIndex;
+      }
+      if (last < text.length) out.push({ text: text.slice(last) });
+      return out;
+    },
+    // The same text without link marks, on one line and cut to `max` characters. For lists.
+    oneLine: function (s, max) {
+      var t = C.text.collapse(C.text.links(s).map(function (p) { return p.text; }).join(""));
+      return t.length > max ? t.slice(0, max).trim() + "..." : t;
+    },
     isEmail: function (s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); },
     // "2027-02-05" becomes "5 February 2027".
     date: function (iso) {

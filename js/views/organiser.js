@@ -80,9 +80,7 @@
     return h("div", { class: "stack organiser" },
       app.live ? null : h("p", { class: "hint" }, "In the real site only organisers can open this page."),
       h("div", { class: "toolbar" }, box,
-        app.live ? h("div", { class: "row" },
-          C.ui.button("Refresh", app.refresh, "quiet small"),
-          C.ui.button("Sign out", app.signOut, "quiet small")) : null),
+        app.live ? C.ui.button("Refresh", app.refresh, "quiet small") : null),
       h("nav", { class: "tabs", "aria-label": "Organiser sections" }, tabs),
       body);
   };

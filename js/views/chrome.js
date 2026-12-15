@@ -1,11 +1,10 @@
-// The parts around every page: the menu, the sign-in or pass button, the yellow notice banner and the footer.
+// The parts around every page: the menu, the account buttons, the organiser band, the yellow notice banner and the footer.
 (function (C) {
   "use strict";
   C.views = C.views || {};
   var ITEMS = [["home", "#/", "Home"], ["contests", "#/contests", "Contests"], ["schedule", "#/schedule", "Schedule"], ["notices", "#/notices", "Notices"]];
 
   function menu(app, el, here) {
-    el.hidden = app.session.view === "organiser";
     el.replaceChildren.apply(el, ITEMS.map(function (x) {
       var b = C.ui.button(x[2], function () { app.go(x[1]); });
       if (x[0] === here) b.setAttribute("aria-current", "page");
@@ -26,20 +25,60 @@
       h("div", null, h("a", { href: "privacy.html", target: "_blank", rel: "noopener" }, "How we use your details")));
   }
 
+  // Who is signed in, for the account button. An organiser can be on the organiser page before opening their pass,
+  // so the live store also knows them (store.self).
+  function who(app) {
+    var s = app.session, st = app.store;
+    var id = s.me || (st.self && st.self.id) || "";
+    var user = id ? st.user(id) : null;
+    var name = (user && user.name) || (st.self && st.self.name) || "";
+    var email = st.email || s.newEmail || "";
+    return { id: id, signedIn: !!(id || s.newEmail || (app.live && st.email)), initial: ((name || email || "?").trim().charAt(0) || "?").toUpperCase() };
+  }
+
+  // Top right: "Sign in", or your ID. Organisers also get an "Organiser" button. A filled button is where you are now.
+  function account(app, organising) {
+    var h = C.ui.h, s = app.session, me = who(app);
+    var org = document.getElementById("tab-organiser"), pass = document.getElementById("tab-participant");
+    if (organising) org.setAttribute("aria-current", "page"); else org.removeAttribute("aria-current");
+    pass.classList.toggle("signin", !me.signedIn);
+    pass.classList.toggle("short", !org.hidden);   // on a phone, with both buttons, the ID shrinks to the circle
+    if (me.signedIn) {
+      var label = me.id || "Make my ID";
+      pass.setAttribute("aria-label", me.id ? "My pass, " + me.id : label);
+      pass.replaceChildren(h("span", { class: "av", "aria-hidden": "true" }, me.initial), h("span", { class: "idtext" }, label));
+    } else {
+      pass.removeAttribute("aria-label");
+      pass.replaceChildren("Sign in");
+    }
+    if (!organising && (s.page === "pass" || s.page === "signin")) pass.setAttribute("aria-current", "page"); else pass.removeAttribute("aria-current");
+  }
+
+  // A band under the header while in the organiser panel, so it is clear which side you are on.
+  function band(app, organising) {
+    var h = C.ui.h, el = document.getElementById("orgband");
+    el.replaceChildren.apply(el, organising ? [h("div", { class: "in" },
+      h("span", null, h("strong", null, "Organiser panel."), " Only organisers see this."),
+      h("span", { class: "row" },
+        C.ui.button("View the site", function () { app.go("#/"); }, "quiet small"),
+        app.live ? C.ui.button("Sign out", app.signOut, "quiet small") : null))] : []);
+  }
+
   C.views.chrome = function (app) {
     var s = app.session, organising = s.view === "organiser";
     var here = organising ? null : s.page === "contest" ? "contests" : s.page;
     menu(app, document.getElementById("menu"), here);
     menu(app, document.getElementById("tabs"), here);
 
-    var pass = document.getElementById("tab-participant");
-    pass.textContent = organising ? "Participant" : s.me ? "My pass" : s.newEmail ? "Make my ID" : "Sign in";
-    if (!organising && (s.page === "pass" || s.page === "signin")) pass.setAttribute("aria-current", "page"); else pass.removeAttribute("aria-current");
+    account(app, organising);
+    band(app, organising);
 
+    // The heading only. "Read more" shows when the notice has details, which are on the Notices page.
     var urgent = organising ? null : app.store.notices().filter(function (n) { return n.important; })[0];
     var banner = document.getElementById("banner");
     banner.replaceChildren.apply(banner, urgent ? [C.ui.h("button", { type: "button", onclick: function () { app.go("#/notices"); } },
-      C.ui.h("span", { class: "tag" }, "Important"), urgent.text)] : []);
+      C.ui.h("span", { class: "tag" }, "Important"), urgent.heading,
+      urgent.body ? C.ui.h("span", { class: "more" }, "Read more") : null)] : []);
 
     var foot = document.getElementById("site-foot");
     foot.replaceChildren(footer(app));

@@ -4,17 +4,22 @@
   C.rules.notices = function (ctx) {
     var state = ctx.state, api = ctx.api;
 
-    // Newest first. Each is { id, text, important, madeAt }.
+    // Newest first. Each is { id, heading, body, important, madeAt }. (An older demo notice had only `text`.)
     api.notices = function () {
-      return (state.notices || []).slice().sort(function (a, b) { return b.id - a.id; });
+      return (state.notices || []).slice().sort(function (a, b) { return b.id - a.id; }).map(function (n) {
+        return Object.assign({}, n, { heading: n.heading || n.text || "", body: n.body || "" });
+      });
     };
-    api.addNotice = function (text, important) {
-      var t = C.text.collapse(text);
-      if (!t || t.length > 300) return C.result.fields({ notice: "Type the notice, up to 300 characters." });
+    // The heading is one line of up to 80 characters. The details are optional: up to 600, several lines.
+    api.addNotice = function (heading, body, important) {
+      var head = C.text.collapse(heading), text = C.text.lines(body), errors = {};
+      if (!head || head.length > 80) errors.heading = "Write a heading, up to 80 characters.";
+      if (text.length > 600) errors.body = "Details can be up to 600 characters.";
+      if (Object.keys(errors).length) return C.result.fields(errors);
       state.notices = state.notices || [];
       var id = state.nextNotice || 1;
       state.nextNotice = id + 1;
-      state.notices.push({ id: id, text: t, important: !!important, madeAt: new Date().toISOString() });
+      state.notices.push({ id: id, heading: head, body: text, important: !!important, madeAt: new Date().toISOString() });
       ctx.changed();
       return C.result.ok();
     };

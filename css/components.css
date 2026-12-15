@@ -168,8 +168,16 @@ a.button.quiet { background: transparent; color: var(--cobalt); border: 1.5px so
 .notice .when { font-size: 14px; font-weight: 700; color: var(--cobalt); }
 .notice.important { background: var(--loud); border-color: var(--loud); }
 .notice.important .when { color: var(--ink); }
+.notice h2 { font-size: 22px; margin: 4px 0 0; }
+.nbody { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nbody a { font-weight: 700; text-decoration: underline; }
+.notice.important .nbody a { color: var(--ink); }
+.compose { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.compose > * { flex: 1 1 380px; min-width: 0; }
+.compose .preview h2 { font-size: 20px; margin-bottom: 10px; }
 label.check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 500; }
 label.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
 .noticerow { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
-.noticerow small { display: block; color: var(--muted); font-size: 13px; }
+.noticerow small, .noticerow strong { display: block; }
+.noticerow small { color: var(--muted); font-size: 13px; }
 .status.important { background: var(--loud); color: var(--ink); margin-left: 8px; }

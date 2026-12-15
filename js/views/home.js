@@ -77,7 +77,7 @@
     var n = app.store.notices().filter(function (x) { return !x.important; })[0];
     if (!n) return null;
     return h("button", { type: "button", class: "latest", onclick: function () { app.go("#/notices"); } },
-      h("strong", null, "Latest notice:"), " " + n.text, h("u", null, "All notices"));
+      h("strong", null, "Latest notice:"), " " + n.heading, h("u", null, "All notices"));
   }
 
   function dates(app) {

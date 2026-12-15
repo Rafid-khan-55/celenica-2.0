@@ -38,7 +38,7 @@
       payment: Object.assign(pay("DEMO0000T2", "01700000004"), { refCode: "CLUB-DEMO" }) });
     verify(first);
     verify(t1);
-    s.addNotice("Sample notice: rulebooks for all contests are published.", false);
+    s.addNotice("Rulebooks are out", "The rulebooks for all contests are published. Read them at https://example.com/rulebooks and ask the organisers if anything is unclear.", false);
     return s.state;
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

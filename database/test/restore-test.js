@@ -27,7 +27,7 @@ tables.forEach((t) => ok(Number(psql(from, `select count(*) from app.${t};`)) ==
 ok(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admin_last_backup() is not null;").endsWith("t"), "the last backup time is remembered");
 
 const setup = ["fake-supabase.sql", "../1-setup.sql", "../2-placeholder-data.sql", "../4-random-ids.sql", "../5-reference-codes.sql",
-  "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql"];
+  "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql"];
 function emptyDatabase() {
   execFileSync("dropdb", ["--if-exists", to], { stdio: "ignore" });
   execFileSync("createdb", [to]);

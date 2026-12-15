@@ -14,7 +14,7 @@
           return h("option", { value: o.value || o }, o.label || o);
         }));
       if (attrs && attrs.value) input.value = attrs.value;
-    } else input = h("input", Object.assign({ id: id, name: name }, attrs));
+    } else input = h(attrs && attrs.rows ? "textarea" : "input", Object.assign({ id: id, name: name }, attrs));   // `rows` makes it several lines
     return h("div", null, h("label", { for: id }, label), input, h("p", { class: "error", "data-for": name }));
   };
 

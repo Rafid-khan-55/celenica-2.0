@@ -48,10 +48,6 @@
     if (!live && session.me && !app.store.user(session.me)) session.me = null;   // profile deleted by an organiser
     var role = live && app.store.role;
     if (live) document.getElementById("tab-organiser").hidden = !role;
-    ["participant", "organiser"].forEach(function (v) {
-      var tab = document.getElementById("tab-" + v);
-      if (v === session.view) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
-    });
     var name = session.view === "organiser"
         ? (session.manage ? (session.manage.type === "entry" ? "manageEntry" : "managePerson") : "organiser")
       : session.newEmail && (session.page === "pass" || session.page === "signin") ? "profile"
@@ -175,8 +171,7 @@
       app.go("#/organiser");
     });
     document.getElementById("tab-participant").addEventListener("click", function () {
-      var known = session.me || session.newEmail;
-      app.go(session.view === "organiser" ? (known ? "#/pass" : "#/") : known ? "#/pass" : "#/signin");
+      app.go(session.me || session.newEmail || (live && app.store.email) ? "#/pass" : "#/signin");
     });
     window.addEventListener("popstate", function () {
       readAddress();

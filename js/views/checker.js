@@ -53,7 +53,6 @@
       h("p", { class: "hint" }, "Confirm only when the transaction ID and amount match the bKash or Nagad statement. " +
         "You cannot undo, so ask the admin if you make a mistake."),
       box, list,
-      h("div", { class: "row" },
-        C.ui.button("Refresh", app.refresh, "quiet small"), C.ui.button("Sign out", app.signOut, "quiet small")));
+      h("div", { class: "row" }, C.ui.button("Refresh", app.refresh, "quiet small")));
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

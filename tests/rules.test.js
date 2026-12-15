@@ -329,3 +329,43 @@ test("a closed contest takes no new registrations", () => {
   assert.ok(s.setContestOpen("solo", true).ok);
   assert.ok(solo(s, ids[1], "TRX000002", "").ok);
 });
+
+test("a notice has a heading of up to 80 characters and details of up to 600", () => {
+  const s = C.createStore(copy());
+  assert.ok(s.addNotice("  Rulebooks   are out ", "Line one  \r\n\r\n\r\n\r\nLine two  ", false).ok);
+  assert.ok(s.addNotice("Only a heading", "", true).ok);
+  const [newest, older] = s.notices();
+  assert.strictEqual(newest.heading, "Only a heading");
+  assert.strictEqual(newest.body, "");
+  assert.strictEqual(newest.important, true);
+  assert.strictEqual(older.heading, "Rulebooks are out", "spaces in the heading collapse");
+  assert.strictEqual(older.body, "Line one\n\nLine two", "details keep line breaks, lose trailing spaces and long gaps");
+  assert.ok(s.addNotice("x".repeat(80), "y".repeat(600), false).ok);
+  assert.match(s.addNotice("   ", "Details", false).errors.heading, /heading/);
+  assert.match(s.addNotice("x".repeat(81), "", false).errors.heading, /80/);
+  assert.match(s.addNotice("Hello", "y".repeat(601), false).errors.body, /600/);
+  assert.strictEqual(s.notices().length, 3, "a refused notice is not kept");
+  assert.ok(s.removeNotice(older.id).ok);
+  assert.strictEqual(s.removeNotice(older.id).ok, false);
+});
+
+test("an older demo notice with only text still shows as a heading", () => {
+  const state = C.emptyState();
+  state.notices = [{ id: 1, text: "Old one-line notice", important: false, madeAt: new Date().toISOString() }];
+  const s = C.createStore(copy(), state);
+  assert.strictEqual(s.notices()[0].heading, "Old one-line notice");
+  assert.strictEqual(s.notices()[0].body, "");
+});
+
+test("web addresses in notice details become links, and nothing else does", () => {
+  const links = (t) => C.text.links(t).filter((p) => p.href).map((p) => [p.text, p.href]);
+  assert.deepStrictEqual(links("Read https://example.com/rules, then email us."), [["https://example.com/rules", "https://example.com/rules"]],
+    "a full stop or comma after an address is not part of it");
+  assert.deepStrictEqual(links("See (https://example.com/a) now"), [["https://example.com/a", "https://example.com/a"]]);
+  assert.deepStrictEqual(links("[Register here](https://example.com/reg?x=1&y=2) today"), [["Register here", "https://example.com/reg?x=1&y=2"]]);
+  assert.deepStrictEqual(links("http://example.com and [two](https://b.com)"), [["http://example.com", "http://example.com"], ["two", "https://b.com"]]);
+  assert.deepStrictEqual(links("[click](javascript:alert(1)) and javascript:alert(1) and ftp://x.com and www.example.com"), [],
+    "only http and https addresses are links");
+  assert.strictEqual(C.text.links("a [b](https://c.com) d https://e.com f").map((p) => p.text).join(""), "a b d https://e.com f", "the text around a link is kept");
+  assert.strictEqual(C.text.oneLine("Open [the form](https://c.com)\n\nbefore Friday, then wait for the email to arrive please", 30), "Open the form before Friday, t...");
+});

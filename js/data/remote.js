@@ -19,7 +19,7 @@
     config.closesOn = dhakaDate(s.registration_closes);
     config.universities = info.universities;
     config.notices = (info.notices || []).map(function (n) {
-      return { id: n.id, text: n.text, important: !!n.important, madeAt: n.made_at };
+      return { id: n.id, heading: n.heading || n.text || "", body: n.body || "", important: !!n.important, madeAt: n.made_at };
     });
     config.tokenPer = s.token_per || "entry";
     config.segments = info.contests.map(function (c) {
@@ -92,6 +92,8 @@
       });
     }
 
+    store.self = null;     // who is signed in as an organiser, for the header: { id, name }, or null if they have no ID
+
     store.start = function () {
       return call("public_info").then(function (info) {
         C.applyServerConfig(config, info);
@@ -101,7 +103,14 @@
         var s = r.data.session;
         store.email = s ? s.user.email.toLowerCase() : null;
         if (!s) return null;
-        return call("my_role").then(function (role) { store.role = role; });
+        return call("my_role").then(function (role) {
+          store.role = role;
+          if (!role) return null;
+          // An organiser can be on the organiser page without ever opening their pass, so ask who they are for the header.
+          return call("my_page").then(function (d) {
+            store.self = d.profile ? { id: d.profile.id, name: d.profile.name } : null;
+          }, function () { store.self = null; });
+        });
       });
     };
 
@@ -147,7 +156,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (12-notices.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (13-notice-details.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }
@@ -213,7 +222,9 @@
         return JSON.stringify([config.notices, config.segments]) !== before;
       });
     };
-    store.addNotice = function (text, important) { return change("admin_add_notice", { body: text, important: !!important }); };
+    store.addNotice = function (heading, body, important) {
+      return change("admin_add_notice", { heading: heading, body: body || "", important: !!important });
+    };
     store.removeNotice = function (id) { return change("admin_remove_notice", { notice: id }); };
     store.addStaff = function (email, role) { return change("add_staff", { email: email, role: role }); };
     store.removeStaff = function (email) { return change("remove_staff", { email: email }); };

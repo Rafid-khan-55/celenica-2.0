@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -216,15 +216,22 @@ with sync_playwright() as p:
     check("admin lands on the home section", see("Waiting for you"))
     tab("Payments")
     check("admin sees the payments", see("TRX00000002"))
+    check("the organiser panel has its band, with sign out, and Organiser is the filled button", see("Organiser panel", "#orgband") and see("Sign out", "#orgband")
+          and page.locator("#tab-organiser[aria-current=page]").count() == 1 and page.locator("#tab-participant[aria-current]").count() == 0)
+    check("an organiser with no ID yet gets a Make my ID button (the words hide on a phone, the label stays)", page.get_attribute("#tab-participant", "aria-label") == "Make my ID" and page.evaluate("document.querySelector('#tab-participant .idtext').textContent") == "Make my ID")
     tab("Notices")
-    page.fill("[name=notice]", "Registration closes tonight")
+    page.fill("[name=heading]", "Registration closes tonight")
+    page.fill("[name=body]", "Last chance.\nStart at https://example.com/start or [the form](https://example.com/form)")
     page.check("[name=important]")
     page.click("button:text-is('Publish')")
     check("admin posts an important notice", see("Registration closes tonight", ".noticerow"))
     with psycopg.connect(dbname=DB) as c:
-        check("it is saved as important", c.execute("select important from app.notices").fetchone()[0] is True)
+        row = c.execute("select heading, body, important from app.notices").fetchone()
+        check("it is saved with its heading, details and important flag", row[0] == "Registration closes tonight" and row[1].startswith("Last chance.\nStart at") and row[2] is True)
     page.click("#tab-participant")
-    check("the yellow banner shows on the public pages", see("Registration closes tonight", "#banner"))
+    check("the yellow banner shows the heading on the public pages, with Read more", see("Registration closes tonight", "#banner") and see("Read more", "#banner"))
+    page.click("#banner button")
+    check("the details and their links show on the Notices page", page.locator(".notice.important .nbody a").count() == 2 and page.locator(".notice.important .nbody a").nth(1).get_attribute("href") == "https://example.com/form")
     page.click("#tab-organiser")
     tab("Notices")
     page.locator(".noticerow button").click()
@@ -552,6 +559,26 @@ with sync_playwright() as p:
     check("checker confirms in place", page.locator("li.payment").first.locator("strong").inner_text() == trx
           and called == ["set_payment_status"])
     check("checker screen fits a phone", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    check("the header stays on one line on a phone, with Organiser and the ID side by side", page.evaluate("document.querySelector('.top .bar').getBoundingClientRect().height") < 90
+          and page.locator("#tab-organiser").is_visible() and page.locator("#tab-participant .av").is_visible())
+    # An organiser who makes an ID: the header knows them on the organiser page, even after a reload, before their pass is opened.
+    page.click("#tab-participant")
+    page.wait_for_selector("[name=name]")
+    page.fill("[name=name]", "Mona Checker")
+    page.fill("[name=phone]", "01911000077")
+    page.fill("[name=university]", "Hill Tracts Test")
+    page.click("text=Not listed? Type the full name")
+    page.fill("[name=otherUni]", "Hill Tracts Test Universty")
+    page.fill("[name=studentId]", "5600")
+    page.select_option("[name=tshirt]", "S")
+    page.click("text=Get my Celencia ID")
+    page.wait_for_selector(".pass")
+    page.click("#tab-organiser")
+    page.wait_for_selector("#orgband .in")
+    page.reload()
+    page.wait_for_selector("#orgband .in")
+    check("on the organiser page the header shows the organiser's own initial and ID", page.locator("#tab-participant .av").inner_text() == "M"
+          and page.evaluate("document.querySelector('#tab-participant .idtext').textContent").startswith("CEL-"))
     if os.environ.get("SHOTS"):
         page.screenshot(path="/tmp/shot-checker.png")
         switch("admin@x.com")

@@ -32,11 +32,12 @@ button.todo.first { background: #e6e1f7; }
 .glance td:first-child { font-weight: 700; }
 
 /* Lists and settings */
-.menus { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; align-items: start; }
+.menus { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; align-items: stretch; }
 .menu-card { display: flex; flex-direction: column; gap: 10px; padding: 20px; }
 .menu-card h2 { font-size: 21px; margin: 0; }
 .menu-card p { margin: 0; }
-.sheet.menu-card > button.quiet { margin-top: 0; }
+/* The cards are as tall as the tallest, and each button sits at the bottom. */
+.sheet.menu-card > button { margin-top: auto; width: 100%; }
 
 /* Rows */
 .pay-row, .person-row, .code-line { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;

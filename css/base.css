@@ -6,7 +6,7 @@ h2 { font: 800 26px/1.2 var(--display); margin: 0 0 4px; }
 h3 { font: 500 20px/1.3 var(--display); margin: 0; }
 
 a { color: var(--cobalt); }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; border: 1.5px solid var(--cobalt); background: var(--btn); color: #fff;
   border-radius: 6px; padding: 9px 16px; font-weight: 700; }
 button.quiet { background: transparent; color: var(--cobalt); }
@@ -14,7 +14,8 @@ button.small { padding: 4px 10px; font-size: 14px; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .top :focus-visible, .hero :focus-visible, footer.foot :focus-visible { outline-color: var(--accent); }
 label { display: block; font-weight: 500; margin: 14px 0 4px; }
-input, select { width: 100%; padding: 9px 11px; border: 1.5px solid #bdb8dc; border-radius: 6px; background: #fff; color: var(--ink); }
+input, select, textarea { width: 100%; padding: 9px 11px; border: 1.5px solid #bdb8dc; border-radius: 6px; background: #fff; color: var(--ink); }
+textarea { resize: vertical; line-height: 1.5; }
 [aria-invalid="true"] { border-color: var(--bad); }
 .error { color: var(--bad); margin: 4px 0 0; font-size: 14px; }
 .hint { color: var(--muted); font-size: 14px; margin: 4px 0; }
