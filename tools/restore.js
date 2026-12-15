@@ -98,7 +98,7 @@
     });
     return groups.map(function (group, i) {
       var n = i + 1;
-      return "-- Celenica restore, part " + n + " of " + groups.length + ". Backup made " + String(backup.made_at).replace(/[^0-9A-Za-z:.+ -]/g, "") + ".\n" +
+      return "-- Celencia restore, part " + n + " of " + groups.length + ". Backup made " + String(backup.made_at).replace(/[^0-9A-Za-z:.+ -]/g, "") + ".\n" +
         "begin;\n" + guard(n) + triggers("disable") + (n === 1 ? clear() : "") + group.join("") +
         "insert into app.restore_progress values (" + n + ");\n" + triggers("enable") +
         (n === groups.length ? ending() : "") + "commit;\n";

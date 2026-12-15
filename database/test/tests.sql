@@ -297,3 +297,4 @@ select t.fails('select * from app.backups', 'permission denied', 'or read the ba
 reset role; set role anon; select t.as(null);
 select t.fails('select admin_backup()', 'permission denied', 'visitors cannot take a backup');
 reset role;
+select t.ok((select event_name from app.settings) = 'CELENCIA 2.0', 'the event name is spelled CELENCIA');

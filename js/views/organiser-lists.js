@@ -8,10 +8,10 @@
     return h("section", { class: "sheet" }, h("h2", null, "Downloads"),
       h("div", { class: "row" },
         C.ui.button("Download participants (CSV)", function () {
-          C.views.downloadCsv(app, "celenica-participants.csv", function () { return app.store.csv(); });
+          C.views.downloadCsv(app, "celencia-participants.csv", function () { return app.store.csv(); });
         }),
         C.ui.button("Download money back list (CSV)", function () {
-          C.views.downloadCsv(app, "celenica-money-back.csv", function () { return app.store.toCsv(app.store.moneyBackRows()); });
+          C.views.downloadCsv(app, "celencia-money-back.csv", function () { return app.store.toCsv(app.store.moneyBackRows()); });
         }, "quiet")),
       app.live ? null : h("div", { class: "row" },
         C.ui.button("Reload sample data", function () { app.resetData(C.sampleState(app.config), "Sample data loaded"); }, "quiet small"),

@@ -1,4 +1,4 @@
-# Celenica 2.0 registration
+# CELENCIA 2.0 registration
 
 The published site uses the real database (Supabase) with Google sign-in.
 

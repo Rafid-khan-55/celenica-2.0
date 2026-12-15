@@ -1,6 +1,6 @@
 // Everything here is placeholder data for the demo. Edit freely, then reload the page.
 var CONFIG = {
-  eventName: "Celenica 2.0",
+  eventName: "CELENCIA 2.0",
   registrationWindow: "1 January to 31 January 2027",
   eventDay: "19 February 2027",
   editAnswersUntil: "2027-02-05",   // last day people can change their contest answers (YYYY-MM-DD)

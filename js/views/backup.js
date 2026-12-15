@@ -17,7 +17,7 @@
     Promise.resolve(app.store.makeBackup()).then(function (data) {
       var stamp = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Dhaka" }).replace(/:/g, "").replace(" ", "-").slice(0, 15);
       var a = C.ui.h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" })),
-        download: "celenica-backup-" + stamp + ".json" });
+        download: "celencia-backup-" + stamp + ".json" });
       a.click();
       URL.revokeObjectURL(a.href);
       C.ui.toast("Backup downloaded. Move it to your private Drive folder.");

@@ -6,7 +6,7 @@
     var h = C.ui.h;
     if (app.live) return h("div", { class: "sheet narrow" },
       h("h2", null, "Sign in"),
-      h("p", null, "Use your Google account. You get one Celenica ID for every contest."),
+      h("p", null, "Use your Google account. You get one Celencia ID for every contest."),
       C.ui.privacyNote(),
       C.ui.button("Continue with Google", function () { app.store.signIn(); }));
     return h("div", { class: "sheet narrow" },

@@ -22,7 +22,7 @@
           app.tab("pay");
         }, "small"),
         C.ui.button("Download list", function () {
-          C.views.downloadCsv(app, "celenica-" + seg.id + "-confirmed.csv", function () {
+          C.views.downloadCsv(app, "celencia-" + seg.id + "-confirmed.csv", function () {
             return store.toCsv(store.exportList(seg.id, "confirmed", C.views.listTicks(app, seg.id)));
           });
         }, "quiet small"),

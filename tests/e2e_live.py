@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -104,7 +104,7 @@ def make_profile(name, phone, sid):
     page.fill("[name=university]", "BUET")
     page.fill("[name=studentId]", sid)
     page.select_option("[name=tshirt]", "L")
-    page.click("text=Get my Celenica ID")
+    page.click("text=Get my Celencia ID")
 
 
 def pay(trx):
@@ -179,7 +179,7 @@ with sync_playwright() as p:
     make_profile("Nadia Karim", "01711000001", "2100002")
     check("duplicate phone is refused", see("already used by another ID"))
     page.fill("[name=phone]", "01711000002")
-    page.click("text=Get my Celenica ID")
+    page.click("text=Get my Celencia ID")
     check("second profile", see("CEL-"))
     nadia = page.inner_text(".pass .code")
 
@@ -219,7 +219,7 @@ with sync_playwright() as p:
     page.fill("[name=otherUni]", "Hill Tracts Test Universty")
     page.fill("[name=studentId]", "5500")
     page.select_option("[name=tshirt]", "M")
-    page.click("text=Get my Celenica ID")
+    page.click("text=Get my Celencia ID")
     check("an unlisted university signs up at once", see("Hill Tracts Test Universty"))
 
     switch("admin@x.com")
@@ -306,7 +306,7 @@ with sync_playwright() as p:
     check("the restore page counts what is in the file", "%d people" % len(backup["tables"]["profiles"]) in tool.inner_text("#summary"))
     with tool.expect_download() as part:
         tool.click("text=Download part 1")
-    check("it gives the SQL to run", "Celenica restore, part 1" in pathlib.Path(part.value.path()).read_text(encoding="utf-8"))
+    check("it gives the SQL to run", "Celencia restore, part 1" in pathlib.Path(part.value.path()).read_text(encoding="utf-8"))
     if os.environ.get("SHOTS"):
         tool.screenshot(path="/tmp/shot-restore.png", full_page=True)
     tool.set_input_files("#file", files=[{"name": "x.json", "mimeType": "application/json", "buffer": b'{"format":"other"}'}])

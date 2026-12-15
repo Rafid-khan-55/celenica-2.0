@@ -4,7 +4,7 @@
   C.views = C.views || {};
 
   function download(app, code) {
-    C.views.downloadCsv(app, "celenica-money-back" + (code ? "-" + code : "") + ".csv",
+    C.views.downloadCsv(app, "celencia-money-back" + (code ? "-" + code : "") + ".csv",
       function () { return app.store.toCsv(app.store.moneyBackRows(code)); });
   }
 

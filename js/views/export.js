@@ -42,7 +42,7 @@
     var boxes = h("div", { class: "ticks" });
     var count = h("p", { class: "hint" });
     var button = C.ui.button("Download list", function () {
-      var name = "celenica-" + (pick.contest || "everyone") + "-" + pick.who + ".csv";
+      var name = "celencia-" + (pick.contest || "everyone") + "-" + pick.who + ".csv";
       C.views.downloadCsv(app, name, function () {
         return store.toCsv(store.exportList(pick.contest, pick.who, ticked()));
       });

@@ -1,7 +1,7 @@
 -- PLACEHOLDER data, the same as the demo. Run after 1-setup.sql. Change rows later in the Supabase table editor (schema app).
 
 insert into app.settings (event_name, id_prefix, registration_opens, registration_closes, answers_editable_until, pay_to) values
-  ('Celenica 2.0', 'CEL-', null, '2027-01-31 23:59:59+06', '2027-02-05 23:59:59+06', '01XXXXXXXXX');
+  ('CELENCIA 2.0', 'CEL-', null, '2027-01-31 23:59:59+06', '2027-02-05 23:59:59+06', '01XXXXXXXXX');
 
 insert into app.universities (name) values
   ('BUET'),

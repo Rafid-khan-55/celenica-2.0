@@ -1,4 +1,4 @@
--- Makes Celenica IDs random 5 digit numbers (like CEL-48213) instead of counting up,
+-- Makes Celencia IDs random 5 digit numbers (like CEL-48213) instead of counting up,
 -- so an ID does not show how many people signed up, and other IDs are hard to guess.
 -- Run once, in the Supabase SQL editor, after 1-setup.sql. IDs already given out do not change.
 

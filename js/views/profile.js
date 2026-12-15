@@ -29,7 +29,7 @@
         field("studentId", "Student ID", { placeholder: "As printed on your ID card" }),
         field("tshirt", "T-shirt size", null, app.config.tshirtSizes),
         C.ui.privacyNote()
-      ], "Get my Celenica ID", function (d) {
+      ], "Get my Celencia ID", function (d) {
         d.email = app.session.newEmail;
         if (manual) d.university = d.otherUni;
         else if (d.university && !app.store.findUniversity(d.university))

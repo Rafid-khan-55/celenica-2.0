@@ -1,4 +1,4 @@
--- Celenica 2.0 database. Run once, in the Supabase SQL editor, on a new project.
+-- CELENCIA 2.0 database. Run once, in the Supabase SQL editor, on a new project.
 --
 -- How access works:
 --   * All tables live in the schema "app". The website cannot reach that schema at all.
