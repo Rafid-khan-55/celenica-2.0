@@ -1,6 +1,7 @@
 # Full click-through in a real browser. Needs: pip install playwright && playwright install chromium
 # Run from the demo folder with: python tests/e2e.py
 import json
+import os
 import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -166,7 +167,7 @@ with sync_playwright() as p:
 
     page.click("#tab-organiser")
     check("unique headcount and money", headline() == ["3", "6", "৳700"])
-    check("seven sections", page.locator("nav.tabs button").count() == 7)
+    check("eight sections", page.locator("nav.tabs button").count() == 8)
     check("the organiser panel has a band, and only Organiser is filled in",
           "Organiser panel" in page.inner_text("#orgband") and page.locator("#tab-organiser[aria-current=page]").count() == 1 and page.locator("#tab-participant[aria-current]").count() == 0)
     check("the ID button shows the signed-in person's ID", page.locator("#tab-participant .idtext").inner_text().startswith("CEL-") and page.locator("#tab-participant .av").count() == 1)
@@ -370,6 +371,77 @@ with sync_playwright() as p:
     page.locator("[data-code=CLUB-DEMO] >> text=Show list").click() if page.locator("[data-code=CLUB-DEMO] >> text=Show list").count() else None
     check("an open code fits a phone", no_sideways_scroll())
     check("no script errors", not errors)
+
+    # Event day receiving: split, QR on the pass, the volunteer's page.
+    shot = lambda name: os.environ.get("SHOTS") and page.screenshot(path=f"/tmp/shot-{name}.png")
+    page.set_viewport_size({"width": 1200, "height": 850})
+    page.click("#tab-organiser")
+    tab("Receiving")
+    check("the Receiving tab counts nobody collected yet", headline()[0] == "0" and int(headline()[1]) > 0)
+    due = int(headline()[1])
+    page.click(".chip:has-text('Station split')")
+    page.click("text=Propose a split")
+    check("a split is proposed", page.locator(".station .part").count() > 0)
+    first = page.locator(".station .part select").first
+    first.select_option("7")
+    check("a university can be moved to another station", page.locator(".station").nth(6).locator(".part").count() >= 1)
+    shot("split")
+    page.click(".chip:has-text('Live count')")
+    page.click("text=Show the QR on passes")
+    shot("live")
+    page.click("#tab-participant")
+    sign_in("arif@example.com") if page.locator(".pass").count() == 0 else None
+    page.wait_for_selector(".pass .kit svg")
+    arif = page.inner_text(".pass .code")
+    check("a confirmed participant sees a QR and a station", "Collect your kit at station" in page.inner_text(".pass .kitline"))
+    read = page.evaluate("""() => new Promise(done => {
+        const svg = document.querySelector('.pass .kit svg').cloneNode(true);
+        svg.setAttribute('width', 400); svg.setAttribute('height', 400);
+        const img = new Image();
+        img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 400; const x = c.getContext('2d');
+          x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 400); x.drawImage(img, 0, 0, 400, 400);
+          const d = x.getImageData(0, 0, 400, 400); const found = jsQR(d.data, 400, 400); done(found && found.data); };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    })""")
+    check("the QR reads back as the CEL ID", read == arif)
+    shot("pass")
+
+    page.set_viewport_size({"width": 360, "height": 640})
+    page.click("#tab-organiser")
+    tab("Receiving")
+    page.click("text=Open the scan screen")
+    page.wait_for_selector(".receive")
+    fits = lambda: page.evaluate("() => { const p = document.querySelector('.rpane'); return p.scrollHeight <= p.clientHeight && document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth; }")
+    check("the scan screen has no header or footer and fits a small phone", not page.locator(".top").is_visible() and not page.locator("#site-foot").is_visible() and fits())
+    shot("scan")
+    page.select_option(".rbar select", "1")
+    left = lambda: int(page.inner_text(".rbar .counter b"))
+    page.select_option(".rbar select", "0")
+    check("the help desk counts everything left", left() == due)
+    page.fill("[name=find]", arif)
+    page.click("button.match")
+    check("finding a person shows OK, the size and no scrolling", "OK to collect" in page.inner_text(".st") and page.locator(".size b").inner_text() in ["S", "M", "L", "XL", "XXL"] and fits())
+    shot("ok")
+    page.click("text=Given")
+    check("Given marks it and the counter drops", "Marked as given" in page.inner_text(".st") and left() == due - 1 and fits())
+    shot("given")
+    page.click("text=Next person")
+    page.fill("[name=find]", arif)
+    page.click("button.match")
+    check("a second try says it was already received", "Already received" in page.inner_text(".st") and page.locator("text=Given").count() == 0 and fits())
+    shot("again")
+    page.click("text=Next person")
+    page.fill("[name=find]", "zzzz")
+    check("a search with no match says so", "Nobody matches" in page.inner_text(".rpane"))
+    page.fill("[name=find]", "")
+    check("and nothing on the scan screen needs scrolling afterwards", fits())
+    page.click(".rbar >> text=Exit")
+    page.wait_for_selector(".receiving-tab")
+    check("Exit goes back to the Receiving tab", headline()[0] == "1" and page.locator(".top").is_visible())
+    check("the Receiving tab has no sideways scroll on a phone", no_sideways_scroll())
+    shot("live-phone")
+    page.set_viewport_size({"width": 1200, "height": 850})
+    page.reload()   # signs the demo out again
 
     # One broken part must not blank the page.
     page.set_viewport_size({"width": 1200, "height": 850})

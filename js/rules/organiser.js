@@ -120,6 +120,7 @@
       if (busy) return C.result.message("This person is in an entry. Remove them from it or delete it first.");
       state.regs.forEach(function (r) { r.members = r.members.filter(function (m) { return m.userId !== userId; }); });
       state.users.splice(state.users.indexOf(user), 1);
+      if (state.kits) delete state.kits[userId];
       return done();
     };
   };

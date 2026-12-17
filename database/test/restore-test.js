@@ -17,6 +17,7 @@ const refuses = (db, sql, expect, what) => {
 // Text that would break a careless restore script.
 const nasty = "O'Brien $bk$ $bk1 ; drop table app.profiles; -- \\ রাফিদ";
 
+psql(from, "insert into app.kits (profile, station, given_by, given_at) select number, 3, 'v1@x.com', now() from app.profiles order by number limit 2 on conflict do nothing;");
 psql(from, `insert into app.universities (name, approved) values ('${nasty.replace(/'/g, "''")}', false);`);
 
 const tables = psql(from, "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname = 'app' and tablename <> 'backups';").split(",");
@@ -27,7 +28,8 @@ tables.forEach((t) => ok(Number(psql(from, `select count(*) from app.${t};`)) ==
 ok(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admin_last_backup() is not null;").endsWith("t"), "the last backup time is remembered");
 
 const setup = ["fake-supabase.sql", "../1-setup.sql", "../2-placeholder-data.sql", "../4-random-ids.sql", "../5-reference-codes.sql",
-  "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql"];
+  "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql",
+  "../14-receiving.sql"];
 function emptyDatabase() {
   execFileSync("dropdb", ["--if-exists", to], { stdio: "ignore" });
   execFileSync("createdb", [to]);
@@ -56,6 +58,15 @@ const before = Number(psql(to, "select max(id) from app.audit_log;"));
 psql(to, "update app.settings set pay_to = 'after restore';");
 ok(Number(psql(to, "select max(id) from app.audit_log;")) === before + 1, "history continues from where it was");
 ok(psql(to, "select nextval(pg_get_serial_sequence('app.entries', 'id')) > max(id) from app.entries;") === "t", "new registrations get unused numbers");
+
+// a backup taken before 14-receiving.sql has no kits and no receiving settings
+const old = JSON.parse(JSON.stringify(backup));
+old.schema = 13;
+delete old.tables.kits;
+old.tables.settings.forEach((r) => ["stations", "station_plan", "kit_qr", "sizes_locked", "stations_closed_at"].forEach((k) => delete r[k]));
+emptyDatabase();
+restore.sql(old).forEach((p) => psql(to, p));
+ok(psql(to, "select stations || ' ' || kit_qr from app.settings;") === "10 false" && psql(to, "select count(*) from app.kits;") === "0", "an older backup still restores");
 
 assertThrows({ format: "celenica-demo-backup" }, "not a backup from the live site", "a demo file is refused");
 assertThrows(Object.assign({}, backup, { tables: {} }), "incomplete", "a cut-off file is refused");

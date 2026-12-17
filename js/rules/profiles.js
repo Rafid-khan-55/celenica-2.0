@@ -57,6 +57,8 @@
     api.updateProfile = function (userId, input) {
       var user = api.user(userId);
       if (!user) return C.result.message("Unknown participant.");
+      if (input.tshirt !== user.tshirt && api.sizesLocked && api.sizesLocked())
+        return C.result.fields({ tshirt: "T-shirt sizes are locked because the shirts are being ordered." });
       return save(user, Object.assign({}, user, { name: input.name, phone: input.phone, tshirt: input.tshirt }));
     };
     api.adminUpdateProfile = function (userId, input) {

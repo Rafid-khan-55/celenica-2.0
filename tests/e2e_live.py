@@ -28,7 +28,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -136,11 +136,13 @@ def home():
 build_database()
 errors = []
 called = []
+down = [False]   # True: the signal is lost, every call to the database fails
 with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width": 390, "height": 800})
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.expose_function("fakeRpc", lambda email, name, args: called.append(name) or rpc(email, name, args))
+    page.expose_function("fakeRpc", lambda email, name, args: {"data": None, "error": {"message": "Failed to fetch", "code": ""}} if down[0]
+                         else called.append(name) or rpc(email, name, args))
     page.route("http://celenica.test/**", serve)
     page.route("https://fonts.googleapis.com/**", lambda r: r.abort())
 
@@ -265,6 +267,7 @@ with sync_playwright() as p:
     page.click("text=Back to Lists and settings")
     page.click("[data-menu=access] >> text=Manage access")
     page.fill("[name=email]", "money@x.com")
+    page.select_option("[name=role]", "payments")
     page.click("text=Give access")
     check("admin adds a checker", see("money@x.com"))
 
@@ -531,6 +534,7 @@ with sync_playwright() as p:
     tab("Lists and settings")
     page.click("[data-menu=access] >> text=Manage access")
     page.fill("[name=email]", "money@x.com")
+    page.select_option("[name=role]", "payments")
     page.click("text=Give access")
     check("admin adds the checker back", see("money@x.com"))
     with psycopg.connect(dbname=DB, autocommit=True) as c:
@@ -595,6 +599,104 @@ with sync_playwright() as p:
                     page.click("text=Add a code") if page.locator("button:text-is('Add a code')").count() else None
                 page.screenshot(path=f"/tmp/shot-{tag}-{file}.png", full_page=file != "pay")
                 check(f"{tag} {file} has no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+    # Event day receiving. The organiser gives roles and switches the QR on, a volunteer receives people.
+    def sql(q, args=None):
+        with psycopg.connect(dbname=DB, autocommit=True) as c:
+            cur = c.execute(q, args)
+            return cur.fetchone() if cur.description else None
+
+    page.set_viewport_size({"width": 1200, "height": 850})
+    # the entries inserted above skipped the website, which also records the leader as a member
+    sql("insert into app.members select e.id, e.contest_id, e.leader, 'accepted' from app.entries e "
+        "where e.contest_id = 'quiz' and not exists (select 1 from app.members m where m.entry_id = e.id) on conflict do nothing")
+    sql("update app.entries set pay_status = 'verified' where contest_id = 'quiz'")
+    person = sql("select app.code(p.number), p.email from app.profiles p where p.email like 'bulk%' order by p.number limit 1")
+    other = sql("select app.code(p.number) from app.profiles p where p.email like 'bulk%' order by p.number offset 1 limit 1")[0]
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    tab("Lists and settings")
+    page.click("[data-menu=access] >> text=Manage access")
+    for email, role in [("vol@x.com", "volunteer"), ("desk@x.com", "helpdesk")]:
+        page.fill("[name=email]", email)
+        page.select_option("[name=role]", role)
+        page.click("text=Give access")
+        check("admin gives the role " + role, see(email))
+    tab("Receiving")
+    check("the organiser sees the live count", see("kits received") and page.locator(".station").count() == 10)
+    page.click(".chip:has-text('Station split')")
+    page.click("text=Propose a split")
+    page.locator(".station .part").first.wait_for(timeout=5000)
+    check("the split is saved", sql("select jsonb_array_length(station_plan) from app.settings")[0] > 0)
+    page.click(".chip:has-text('Live count')")
+    page.click("text=Show the QR on passes")
+    check("the QR is switched on", see("Hide the QR from passes"))
+    page.click("text=Lock size changes")
+    check("sizes can be locked", see("Unlock size changes"))
+
+    page.set_viewport_size({"width": 360, "height": 640})
+    switch(person[1])
+    page.wait_for_selector(".pass .kit svg")
+    check("the participant sees the QR and their station", "Collect your kit at station" in page.inner_text(".pass .kitline") and "size locked" in page.inner_text(".pass .foot"))
+    page.goto(SITE + "#/receive")
+    check("and cannot reach the receiving page", see("no organiser access") and page.locator(".receive").count() == 0)
+
+    switch("vol@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    check("a volunteer's button says Receiving", page.inner_text("#tab-organiser") == "Receiving")
+    page.click("#tab-organiser")
+    page.wait_for_selector(".receive")
+    check("the volunteer cannot pick the help desk", page.locator(".rbar option[value='0']").count() == 0)
+    home_station = int(sql("select app.station_of(app.number_of(%s))", (person[0],))[0])
+    page.select_option(".rbar select", str(home_station))
+    left = lambda: int(page.inner_text(".rbar .counter b"))
+    start = left()
+    page.fill("[name=find]", person[0])
+    page.click("button.match")
+    check("the volunteer finds the person", see("OK to collect"))
+    called.clear()
+    page.click("text=Given")
+    check("Given is saved in the database", see("Marked as given") and left() == start - 1
+          and sql("select station, given_by from app.kits where profile = app.number_of(%s)", (person[0],)) == (home_station, "vol@x.com"))
+    page.click("text=Undo (2 minutes)")
+    check("undo takes it back", see("OK to collect") and sql("select count(*) from app.kits")[0] == 0 and left() == start)
+
+    down[0] = True
+    page.click("text=Given")
+    check("with no signal the mark is kept on the phone", see("Marked as given") and see("No signal. 1 saved") and left() == start - 1
+          and sql("select count(*) from app.kits")[0] == 0)
+    page.click("text=Next person")
+    page.fill("[name=find]", person[0])
+    page.click("button.match")
+    check("and the phone still knows they have been served", see("Already received"))
+    page.click("text=Next person")
+    down[0] = False
+    page.evaluate("dispatchEvent(new Event('online'))")
+    page.wait_for_function("() => !document.querySelector('.receive .offline')", timeout=15000)
+    check("back in signal, the mark is sent", sql("select station from app.kits where profile = app.number_of(%s)", (person[0],)) == (home_station,))
+
+    # someone else serves the next person while this phone still shows them as waiting
+    page.fill("[name=find]", other)
+    page.click("button.match")
+    check("the second person is OK", see("OK to collect"))
+    sql("insert into app.kits (profile, station, given_by, given_at) values (app.number_of(%s), 0, 'desk@x.com', now())", (other,))
+    page.click("text=Given")
+    check("a mark someone else made first is shown, not repeated", see("Already received") and see("the help desk")
+          and sql("select given_by from app.kits where profile = app.number_of(%s)", (other,)) == ("desk@x.com",))
+    page.click("text=Next person")
+    page.reload()
+    page.wait_for_selector(".receive")
+    check("the receiving page survives a reload and remembers the station", page.input_value(".rbar select") == str(home_station))
+    page.goto(SITE + "#/organiser")
+    page.wait_for_selector(".receive")
+    check("a volunteer who opens the organiser address only gets the scan screen", page.locator(".stations, .menucard").count() == 0)
+
+    switch(person[1])
+    page.wait_for_selector(".pass")
+    check("the pass says the kit was collected", see("Kit collected at", ".pass"))
+    page.click("text=Edit profile")
+    check("the locked size is not offered", page.locator("[name=tshirt][type=hidden]").count() == 1 and see("Sizes are locked"))
 
     page.goto(SITE + "?demo")
     page.click("#tab-participant")

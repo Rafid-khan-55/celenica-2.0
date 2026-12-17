@@ -44,7 +44,7 @@
       card("universities", "New universities" + (waiting ? " (" + waiting + ")" : ""),
         waiting ? "Add to the list or merge with an existing one." : "Nothing waiting. Names typed under Not listed appear here.",
         review),
-      app.live ? card("access", "Who has access", "You (admin) and your payment checkers.",
+      app.live ? card("access", "Who has access", "You (admin), payment checkers, station volunteers and the help desk.",
         open("access", "Manage access", "quiet")) : null,
       C.ui.safe("backup", function () { return C.views.backupCard(app); }));
   }

@@ -369,3 +369,49 @@ test("web addresses in notice details become links, and nothing else does", () =
   assert.strictEqual(C.text.links("a [b](https://c.com) d https://e.com f").map((p) => p.text).join(""), "a b d https://e.com f", "the text around a link is kept");
   assert.strictEqual(C.text.oneLine("Open [the form](https://c.com)\n\nbefore Friday, then wait for the email to arrive please", 30), "Open the form before Friday, t...");
 });
+
+test("receiving: only a confirmed person gets one kit, and a second try says where", () => {
+  const { s, ids: [a, b] } = setup(2);
+  const reg = s.registerSolo(a, "solo", pay("TRX000001"), { year: "1st" }).reg;
+  assert.strictEqual(s.kitCheck(a).person.paid, "pending");
+  assert.strictEqual(s.giveKit(a, 1).why, "unpaid");
+  assert.strictEqual(s.giveKit(b, 1).why, "unpaid");
+  assert.strictEqual(s.giveKit("CEL-0999", 1).why, "unknown");
+  s.setPaymentStatus(reg.id, "verified");
+  assert.strictEqual(s.giveKit(a, 2).result, "given");
+  const again = s.giveKit(a, 3);
+  assert.strictEqual(again.result, "again");
+  assert.strictEqual(again.person.station, 2);
+  assert.ok(s.undoKit(a).ok);
+  assert.strictEqual(s.kitCheck(a).person.at, null);
+});
+
+test("receiving: closed stations send people to the help desk, and locked sizes stay", () => {
+  const { s, ids: [a] } = setup(1);
+  s.setPaymentStatus(s.registerSolo(a, "solo", pay("TRX000001"), { year: "1st" }).reg.id, "verified");
+  s.setReceiving({ closed: true, sizes_locked: true });
+  assert.strictEqual(s.giveKit(a, 1).why, "closed");
+  assert.strictEqual(s.giveKit(a, 0).result, "given");
+  assert.ok(s.updateProfile(a, Object.assign(person(0), { tshirt: "XL" })).errors.tshirt);
+  assert.ok(s.updateProfile(a, person(0, { name: "New Name" })).ok);
+  assert.ok(s.adminUpdateProfile(a, person(0, { tshirt: "XL" })).ok, "the organiser still can");
+});
+
+test("receiving: the proposed split is even, keeps universities together and cuts a large one by ID", () => {
+  const people = [];
+  const add = (uni, n) => { for (let i = 0; i < n; i++) people.push({ id: "CEL-" + (10000 + people.length * 7), university: uni, paid: "yes", tshirt: "M", at: null }); };
+  add("BUET", 400); add("RUET", 160); add("CUET", 150); add("KUET", 140);
+  for (let i = 0; i < 13; i++) add("Small " + i, 50);
+  const plan = C.receiving.propose(people, 10);
+  people.forEach((p) => { p.assigned = C.receiving.stationOf(plan, p.university, p.id); });
+  const t = C.receiving.tally({ settings: { stations: 10, plan }, people }, ["M"]);
+  assert.strictEqual(t.unassigned, 0);
+  assert.strictEqual(t.due, 1500);
+  t.stations.forEach((x) => assert.ok(x.due >= 120 && x.due <= 185, "station " + x.station + " has " + x.due));
+  assert.strictEqual(plan.filter((p) => p.university === "RUET").length, 1);
+  assert.ok(plan.filter((p) => p.university === "BUET").length >= 3);
+  assert.strictEqual(C.receiving.parts(plan, people).reduce((sum, p) => sum + p.count, 0), 1500);
+  assert.strictEqual(C.receiving.stationOf(plan, "Unknown", "CEL-1"), null);
+  const few = C.receiving.propose(people.slice(0, 3), 10);   // early on, with hardly anyone confirmed
+  assert.deepStrictEqual(few.map((p) => [p.university, p.from]), [["BUET", 0]]);
+});

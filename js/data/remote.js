@@ -80,7 +80,7 @@
     var state = C.emptyState();
     var store = C.createStore(config, state);   // the read functions: lookups, stats, duplicates, CSV
     var view = "participant";
-    store.role = null;     // "admin", "payments" or null
+    store.role = null;     // "admin", "payments", "volunteer", "helpdesk" or null
     store.email = null;    // signed-in Google address
     store.queue = [];      // payments, for a payment checker
     store.staff = [];      // organisers, for the admin
@@ -116,16 +116,25 @@
 
     // Loads what the screen needs. Resolves to the caller's profile on participant screens.
     store.load = function (which) {
+      // A volunteer who opens the organiser address gets the scan screen, so load what that needs.
+      if (which === "organiser" && /^(volunteer|helpdesk)$/.test(store.role)) which = "receive";
       view = which;
       if (!store.email) return Promise.resolve(null);
-      if (which !== "organiser") return call("my_page").then(function (d) { return fromMyPage(state, d); });
+      if (which === "receive")
+        return /^(admin|volunteer|helpdesk)$/.test(store.role) ? store.loadKits().then(function () { return null; }) : Promise.resolve(null);
+      if (which !== "organiser") {
+        var kit = call("my_kit").catch(function () { return null; });   // missing before 14-receiving.sql
+        return Promise.all([call("my_page"), kit]).then(function (r) { state.myKit = r[1]; return fromMyPage(state, r[0]); });
+      }
       if (store.role === "admin") {
         var queue = call("admin_new_universities").catch(function () { return []; });   // missing before 7-universities.sql
         var ambassadors = call("admin_ambassadors").catch(function () { return null; });   // missing before 8-ambassadors.sql
         var info = call("public_info").catch(function () { return null; });   // contests may have been closed elsewhere
         var backup = call("admin_last_backup").then(function (at) { return { at: at }; })
           .catch(function () { return null; });   // missing before 10-backup.sql
-        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup]).then(function (r) {
+        var kits = store.loadKits().then(function () { return true; }, function () { return false; });   // missing before 14-receiving.sql
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits]).then(function (r) {
+          state.hasKits = r[6];
           if (r[4]) C.applyServerConfig(config, r[4]);
           fromAdmin(state, r[0]);
           state.ambassadorList = r[3];
@@ -143,7 +152,16 @@
       return client.auth.signInWithOAuth({ provider: "google",
         options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
     };
-    store.signOut = function () { return client.auth.signOut(); };
+    store.signOut = function () { store.forgetKits(); return client.auth.signOut(); };
+    C.remoteKits(store, call, C.phoneDisk);
+    var kitData = store.kitData;
+    // On the organiser page, an empty answer means the database file has not been run.
+    store.kitData = function () { return view === "organiser" && !state.hasKits ? null : kitData(); };
+    store.myKit = function () { return state.myKit || null; };
+    store.sizesLocked = function () { return !!(state.myKit && state.myKit.sizes_locked); };
+    store.setReceiving = function (changes) {
+      return change("admin_set_receiving", { changes: changes });
+    };
 
     // A change: call, reload, answer in the same {ok, errors} shape as the demo.
     function change(name, args, extra) {
@@ -156,7 +174,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (13-notice-details.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (14-receiving.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }

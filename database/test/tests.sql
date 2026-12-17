@@ -29,7 +29,7 @@ select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',
   'visitors can run public_info and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 41, 'signed-in people get exactly the 41 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 47, 'signed-in people get exactly the 47 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -332,3 +332,83 @@ select t.fails($q$select admin_remove_notice(99999)$q$, 'already gone', 'removin
 reset role;
 select t.ok((select count(*) from app.notices) = 1, 'the admin can remove a notice');
 select t.ok((select count(*) from app.audit_log where what = 'notices') = 7, 'history shows notices migrated, added and removed');
+
+-- event day receiving (14-receiving.sql)
+reset role; set role authenticated;
+select t.as('admin@x.com');
+select add_staff('v1@x.com', 'volunteer'); select add_staff('v2@x.com', 'volunteer'); select add_staff('desk@x.com', 'helpdesk');
+reset role;
+update app.entries set pay_status = 'verified';
+set role authenticated; select t.as('late@x.com'); select create_profile('Late Comer', '01799000000', 'BUET', '999999', 'M');
+reset role;
+create table t.who as
+  select (select app.code(number) from app.profiles p where app.paid(number) = 'yes' order by number limit 1) as a,
+         (select app.code(number) from app.profiles p where app.paid(number) = 'yes' order by number offset 1 limit 1) as b,
+         (select app.code(number) from app.profiles p where app.paid(number) = 'yes' order by number offset 2 limit 1) as c,
+         (select app.code(number) from app.profiles p where app.paid(number) <> 'yes' order by number limit 1) as unpaid;
+grant select on t.who to authenticated;
+select t.ok((select a is not null and b is not null and c is not null and unpaid is not null from t.who), 'there are people to try receiving with');
+
+set role anon; select t.as(null);
+select t.fails('select kit_list()', 'permission denied', 'visitors cannot read the receiving list');
+reset role; set role authenticated; select t.as('a@x.com');
+select t.fails('select kit_list()', 'do not have access', 'participants cannot read the receiving list');
+select t.fails($q$select give_kit((select a from t.who), 1)$q$, 'do not have access', 'or give a kit');
+select t.fails($q$select admin_set_receiving('{"qr":true}')$q$, 'do not have access', 'or change the settings');
+select t.as('money@x.com');
+select t.fails('select kit_list()', 'do not have access', 'a payment checker cannot receive people');
+
+select t.as('v1@x.com');
+select t.ok(jsonb_array_length(kit_list() -> 'people') > 3 and kit_list() ->> 'role' = 'volunteer', 'a volunteer gets the list');
+select t.ok((select bool_and(not p ?| array['phone', 'email', 'student_id']) from jsonb_array_elements(kit_list() -> 'people') p), 'the list has no phone, email or student ID');
+select t.fails($q$select admin_data()$q$, 'do not have access', 'a volunteer cannot see the organiser data');
+select t.fails($q$select payment_queue()$q$, 'do not have access', 'or the payments');
+select t.fails($q$select admin_set_receiving('{"closed":true}')$q$, 'do not have access', 'or close the stations');
+select t.ok(give_kit((select unpaid from t.who), 1) ->> 'why' = 'unpaid', 'nobody unpaid gets a kit');
+select t.ok(give_kit('CEL-999999', 1) ->> 'why' = 'unknown', 'an unknown ID is refused');
+select t.fails($q$select give_kit((select a from t.who), 99)$q$, 'Choose your station', 'a station that does not exist is refused');
+select t.fails($q$select give_kit((select a from t.who), 0)$q$, 'Only the help desk', 'a volunteer cannot mark as the help desk');
+select t.ok(give_kit((select lower(a) from t.who), 1) ->> 'result' = 'given', 'a volunteer gives a kit');
+select t.ok(give_kit((select a from t.who), 1) ->> 'result' = 'given', 'the same mark sent twice is still one');
+select t.as('v2@x.com');
+select t.ok(give_kit((select a from t.who), 2) #>> '{person,station}' = '1' and give_kit((select a from t.who), 2) ->> 'result' = 'again', 'a second try shows where it was collected');
+select t.fails($q$select undo_kit((select a from t.who))$q$, 'Only the organiser', 'another volunteer cannot undo it');
+select t.as('v1@x.com');
+select undo_kit((select a from t.who));
+select t.ok(kit_check((select a from t.who)) #>> '{person,station}' is null, 'the volunteer can undo their own mark');
+select give_kit((select a from t.who), 1, now() - interval '1 hour');
+reset role;
+update app.kits set saved_at = now() - interval '3 minutes';
+set role authenticated; select t.as('v1@x.com');
+select t.fails($q$select undo_kit((select a from t.who))$q$, 'Only the organiser', 'not after 2 minutes');
+select t.as('admin@x.com');
+select undo_kit((select a from t.who));
+select t.ok(kit_check((select a from t.who)) #>> '{person,at}' is null, 'the organiser can undo at any time');
+
+-- the split, the pass and the switches
+select admin_set_receiving(jsonb_build_object('stations', 3, 'plan', jsonb_build_array(
+  jsonb_build_object('university', kit_check((select a from t.who)) #>> '{person,university}', 'from', 0, 'station', 2),
+  jsonb_build_object('university', 'Nowhere', 'station', 7))));
+select t.ok(kit_check((select a from t.who)) #>> '{person,assigned}' = '2' and jsonb_array_length(kit_list() #> '{settings,plan}') = 1, 'the split gives a station, and stations past the last are dropped');
+reset role;
+select t.ok((select app.station_of(app.number_of(a)) from t.who) = 2, 'station_of follows the split');
+select t.ok((select count(*) from app.settings where stations = 3 and not kit_qr and not sizes_locked and stations_closed_at is null) = 1, 'unsent switches stay as they were');
+set role authenticated; select t.as('admin@x.com');
+select admin_set_receiving('{"qr":true,"sizes_locked":true}');
+select t.as('a@x.com');
+select t.ok((my_kit() ->> 'qr')::boolean and (my_kit() ->> 'sizes_locked')::boolean and my_kit() ->> 'station' is null, 'a participant sees their own kit state');
+select t.fails($q$select update_profile('Arif Hasan', '01711000001', 'XXL')$q$, 'sizes are locked', 'no size change after the lock');
+select update_profile('Arif Hasan', '01711000001', my_page() -> 'profile' ->> 'tshirt');
+select t.as('admin@x.com');
+select admin_set_receiving('{"closed":true}');
+select t.as('v1@x.com');
+select t.ok(give_kit((select b from t.who), 1) ->> 'why' = 'closed', 'closed stations give nothing');
+select t.ok(give_kit((select b from t.who), 1, now() - interval '1 minute') ->> 'result' = 'given', 'a mark tapped before closing still counts');
+select t.as('desk@x.com');
+select t.ok(give_kit((select c from t.who), 0) ->> 'result' = 'given', 'the help desk still gives after closing');
+select t.as('admin@x.com');
+select admin_set_receiving('{"closed":false,"sizes_locked":false,"qr":false}');
+reset role;
+select t.ok((select stations_closed_at is null from app.settings), 'stations can be reopened');
+select t.ok((select count(*) from app.audit_log where what = 'kits' and who = 'v1@x.com') >= 3, 'history shows who gave and undid kits');
+drop table t.who;

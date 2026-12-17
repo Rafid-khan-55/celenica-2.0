@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/organiser.css">
+<link rel="stylesheet" href="css/receiving.css">
 </head>
 <body>
 <p class="demo-strip">Demo only. Data stays in this browser, sign-in is pretend, and no money should be sent.</p>
@@ -35,6 +36,9 @@
 <script src="config.js"></script>
 <script src="js/vendor/supabase.js"></script>   <!-- @supabase/supabase-js 2.120.0, unchanged -->
 
+<script src="js/vendor/qrcode.js"></script>   <!-- qrcode-generator 1.5.2 (MIT), draws the pass QR, unchanged -->
+<script src="js/vendor/jsqr.js"></script>     <!-- jsQR 1.4.0 (Apache-2.0), reads it with the camera -->
+
 <script src="js/core/text.js"></script>
 
 <script src="js/rules/queries.js"></script>
@@ -48,15 +52,19 @@
 <script src="js/rules/organiser.js"></script>
 <script src="js/rules/notices.js"></script>
 <script src="js/rules/reports.js"></script>
+<script src="js/rules/receiving.js"></script>
 
 <script src="js/data/store.js"></script>
 <script src="js/data/sample-data.js"></script>
 <script src="js/data/storage.js"></script>
+<script src="js/data/kits-remote.js"></script>
 <script src="js/data/remote.js"></script>
 
 <script src="js/ui/dom.js"></script>
 <script src="js/ui/form.js"></script>
 <script src="js/ui/picker.js"></script>
+<script src="js/ui/qr.js"></script>
+<script src="js/ui/scanner.js"></script>
 
 <script src="js/views/sign-in.js"></script>
 <script src="js/views/chrome.js"></script>
@@ -87,6 +95,8 @@
 <script src="js/views/organiser-entry.js"></script>
 <script src="js/views/organiser-person.js"></script>
 <script src="js/views/checker.js"></script>
+<script src="js/views/receive.js"></script>
+<script src="js/views/organiser-receiving.js"></script>
 <script src="js/views/staff.js"></script>
 
 <script src="js/main.js"></script>

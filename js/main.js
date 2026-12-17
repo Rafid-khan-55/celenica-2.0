@@ -17,17 +17,17 @@
     sub: ""          // part of "Lists and settings" that is open: lists, universities or access
   };
   // Every screen has an address, so the phone's back button works:
-  // #/  #/contests  #/schedule  #/notices  #/signin  #/pass  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
+  // #/  #/contests  #/schedule  #/notices  #/signin  #/pass  #/receive (the scan screen)  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
   function readAddress() {
     var hash = location.hash;
     var contest = hash.match(/^#\/contest\/(.+)$/);
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
-    var tab = hash.match(/^#\/organiser\/(pay|people|contests|codes|notices|more)$/);
+    var tab = hash.match(/^#\/organiser\/(pay|people|contests|receive|codes|notices|more)$/);
     var page = hash.match(/^#\/(contests|schedule|notices|signin|pass)$/);
     var part = hash.match(/^#\/organiser\/more\/(lists|universities|access)$/);
     session.tab = part ? "more" : tab ? tab[1] : "home";
     session.sub = part ? part[1] : "";
-    session.view = /^#\/(organiser|manage)/.test(hash) ? "organiser" : "participant";
+    session.view = hash === "#/receive" ? "receive" : /^#\/(organiser|manage)/.test(hash) ? "organiser" : "participant";
     session.page = contest ? "contest" : page ? page[1] : "home";
     session.contest = contest ? decodeURIComponent(contest[1]) : null;
     session.manage = manage ? { type: manage[1], id: decodeURIComponent(manage[2]) } : null;
@@ -48,7 +48,9 @@
     if (!live && session.me && !app.store.user(session.me)) session.me = null;   // profile deleted by an organiser
     var role = live && app.store.role;
     if (live) document.getElementById("tab-organiser").hidden = !role;
-    var name = session.view === "organiser"
+    var scans = role === "volunteer" || role === "helpdesk";   // their button is "Receiving", not "Organiser"
+    document.getElementById("tab-organiser").textContent = scans ? "Receiving" : "Organiser";
+    var name = session.view === "receive" ? "receive" : session.view === "organiser"
         ? (session.manage ? (session.manage.type === "entry" ? "manageEntry" : "managePerson") : "organiser")
       : session.newEmail && (session.page === "pass" || session.page === "signin") ? "profile"
       : session.page === "pass" || session.page === "signin" ? (session.me ? "dashboard" : "signIn")
@@ -57,13 +59,21 @@
       if (!app.store.email) name = "signIn";
       else if (!role) name = "noAccess";
       else if (role === "payments") name = "checker";
+      else if (scans) name = "receive";
+    }
+    if (live && session.view === "receive") {
+      if (!app.store.email) name = "signIn";
+      else if (role !== "admin" && !scans) name = "noAccess";
     }
     var screen = problem ? notice(problem, C.ui.button("Try again", function () { location.reload(); }))
       : loading ? notice("Loading...")
       : name === "noAccess" ? notice("This account has no organiser access.")
       : C.ui.safe(name, function () { return C.views[name](app); });
     // The organiser page has a low header, to leave room for the work.
-    document.body.classList.toggle("organising", session.view === "organiser");
+    document.body.classList.toggle("organising", session.view === "organiser" && name !== "receive");
+    var receiving = name === "receive" && !problem && !loading;
+    document.body.classList.toggle("receiving", receiving);
+    if (!receiving) C.scanner.stop();
     document.body.classList.toggle("home", name === "home" && !problem && !loading);
     C.views.chrome(app);
     document.getElementById("app").replaceChildren(screen);
@@ -168,10 +178,16 @@
     document.getElementById("brand").addEventListener("click", function () { app.go("#/"); });
     document.getElementById("tab-organiser").addEventListener("click", function () {
       if (session.org) session.org.q = "";   // a fresh visit starts without the last search
-      app.go("#/organiser");
+      app.go(live && (app.store.role === "volunteer" || app.store.role === "helpdesk") ? "#/receive" : "#/organiser");
     });
     document.getElementById("tab-participant").addEventListener("click", function () {
       app.go(session.me || session.newEmail || (live && app.store.email) ? "#/pass" : "#/signin");
+    });
+    // Coming back to the signal: send what was saved on the phone.
+    window.addEventListener("online", function () { if (app.store.flushKits) app.store.flushKits(); });
+    // The camera goes off with the screen, and the receiving page starts it again on a tap.
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && C.scanner.on()) { C.scanner.stop(); if (session.view === "receive") app.render(); }
     });
     window.addEventListener("popstate", function () {
       readAddress();

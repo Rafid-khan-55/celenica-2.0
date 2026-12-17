@@ -5,7 +5,10 @@
 
   function editForm(app, u) {
     var h = C.ui.h, field = C.ui.field;
-    var size = field("tshirt", "T-shirt size", { value: u.tshirt }, app.config.tshirtSizes);
+    var size = app.store.sizesLocked()
+      ? h("div", null, h("input", { type: "hidden", name: "tshirt", value: u.tshirt }),
+          h("p", { class: "hint" }, "T-shirt size " + u.tshirt + ". Sizes are locked because the shirts are being ordered."))
+      : field("tshirt", "T-shirt size", { value: u.tshirt }, app.config.tshirtSizes);
     var done = function () { app.session.editing = false; };
     return h("section", { class: "sheet" },
       h("h3", null, "Edit profile"),

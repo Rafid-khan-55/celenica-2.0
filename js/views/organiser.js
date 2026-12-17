@@ -47,6 +47,7 @@
 
   var TABS = [["home", "Home", "organiserHome"], ["pay", "Payments", "organiserPayments"],
     ["people", "People", "organiserPeople"], ["contests", "Contests", "organiserContests"],
+    ["receive", "Receiving", "organiserReceiving"],
     ["codes", "Ambassadors and clubs", "ambassadors"], ["notices", "Notices", "organiserNotices"], ["more", "Lists and settings", "organiserLists"]];
 
   C.views.organiser = function (app) {

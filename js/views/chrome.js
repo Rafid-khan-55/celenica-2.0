@@ -66,6 +66,7 @@
 
   C.views.chrome = function (app) {
     var s = app.session, organising = s.view === "organiser";
+    if (s.view === "receive") return;   // that page hides the header and footer
     var here = organising ? null : s.page === "contest" ? "contests" : s.page;
     menu(app, document.getElementById("menu"), here);
     menu(app, document.getElementById("tabs"), here);
