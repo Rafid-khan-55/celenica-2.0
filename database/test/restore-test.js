@@ -18,6 +18,7 @@ const refuses = (db, sql, expect, what) => {
 const nasty = "O'Brien $bk$ $bk1 ; drop table app.profiles; -- \\ রাফিদ";
 
 psql(from, "insert into app.kits (profile, station, given_by, given_at) select number, 3, 'v1@x.com', now() from app.profiles order by number limit 2 on conflict do nothing;");
+psql(from, "update app.trusses set place = nextval('app.truss_place') where station is not null;");
 psql(from, `insert into app.universities (name, approved) values ('${nasty.replace(/'/g, "''")}', false);`);
 
 const tables = psql(from, "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname = 'app' and tablename <> 'backups';").split(",");
@@ -29,7 +30,7 @@ ok(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admi
 
 const setup = ["fake-supabase.sql", "../1-setup.sql", "../2-placeholder-data.sql", "../4-random-ids.sql", "../5-reference-codes.sql",
   "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql",
-  "../14-receiving.sql"];
+  "../14-receiving.sql", "../15-truss.sql"];
 function emptyDatabase() {
   execFileSync("dropdb", ["--if-exists", to], { stdio: "ignore" });
   execFileSync("createdb", [to]);
@@ -59,8 +60,20 @@ psql(to, "update app.settings set pay_to = 'after restore';");
 ok(Number(psql(to, "select max(id) from app.audit_log;")) === before + 1, "history continues from where it was");
 ok(psql(to, "select nextval(pg_get_serial_sequence('app.entries', 'id')) > max(id) from app.entries;") === "t", "new registrations get unused numbers");
 
-// a backup taken before 14-receiving.sql has no kits and no receiving settings
-const old = JSON.parse(JSON.stringify(backup));
+// queue places carry on after a restore, so a new arrival goes to the back
+ok(psql(to, "select nextval('app.truss_place') > coalesce(max(place), 0) from app.trusses;") === "t", "new arrivals join the back of the queues");
+
+// a backup taken before 15-truss.sql has no trusses
+const before15 = JSON.parse(JSON.stringify(backup));
+before15.schema = 14;
+delete before15.tables.truss_setup;
+delete before15.tables.trusses;
+emptyDatabase();
+restore.sql(before15).forEach((p) => psql(to, p));
+ok(psql(to, "select stations || ' ' || coalesce(contest, 'none') from app.truss_setup;") === "6 none" && psql(to, "select count(*) from app.trusses;") === "0", "a backup from before the truss contest restores");
+
+// and one taken before 14-receiving.sql has no kits and no receiving settings
+const old = JSON.parse(JSON.stringify(before15));
 old.schema = 13;
 delete old.tables.kits;
 old.tables.settings.forEach((r) => ["stations", "station_plan", "kit_qr", "sizes_locked", "stations_closed_at"].forEach((k) => delete r[k]));

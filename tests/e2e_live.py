@@ -3,6 +3,7 @@ Supabase itself is replaced by a small stand-in (FAKE below), so Google sign-in 
 Needs PostgreSQL (superuser), `pip install playwright psycopg[binary]`.
 Usage: python tests/e2e_live.py     (set PGHOST / PGPORT / PGUSER if your server is elsewhere)"""
 import json, os, pathlib, re, subprocess, sys
+from decimal import Decimal
 import psycopg
 from psycopg.types.json import Jsonb
 from playwright.sync_api import sync_playwright
@@ -28,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -45,7 +46,8 @@ def rpc(email, name, args):
             c.execute("select set_config('request.jwt.claims', %s, true)", [claims])
             c.execute("set local role " + ("authenticated" if email else "anon"))
             call = "public.%s(%s)" % (name, ", ".join('"%s" => %%s' % k for k in args))
-            values = [Jsonb(v) if isinstance(v, dict) else v for v in args.values()]
+            # Supabase turns a JSON number into the parameter's own type, so send fractions as numeric.
+            values = [Jsonb(v) if isinstance(v, dict) else Decimal(str(v)) if isinstance(v, float) else v for v in args.values()]
             if returns_set:
                 data = c.execute("select coalesce(jsonb_agg(t), '[]') from %s t" % call, values).fetchone()[0]
             elif kind == "void":
@@ -722,6 +724,161 @@ with sync_playwright() as p:
     check("the pass says the kit was collected", see("Kit collected at", ".pass"))
     page.click("text=Edit profile")
     check("the locked size is not offered", page.locator("[name=tshirt][type=hidden]").count() == 1 and see("Sizes are locked"))
+
+    # The truss contest: the organiser sets it up, the desk accepts, a station tests, everyone watches.
+    def type_in(selector, text):
+        page.click(selector)
+        page.keyboard.type(text, delay=30)
+
+    def screen(path):
+        page.goto(SITE + path)
+
+    sql("insert into app.contests (id, name, type, min_members, max_members, fee, sort) values ('truss', 'Truss', 'team', 1, 3, 100, 90)")
+    mates = [r[0] for r in [sql("select number from app.profiles where email like 'bulk%%' order by number offset %s limit 1", (i,)) for i in range(2, 14)]]
+    for i, number in enumerate(mates):
+        entry = sql("insert into app.entries (contest_id, leader, team_name, pay_method, pay_sender, pay_trx, pay_amount, pay_status) "
+                    "values ('truss', %s, %s, 'bKash', '01900000000', %s, 100, 'verified') returning id",
+                    (number, "Span %d" % (i + 1), "TRUSSLIVE%02d" % i))[0]
+        sql("insert into app.members values (%s, 'truss', %s, 'accepted')", (entry, number))
+
+    page.set_viewport_size({"width": 1200, "height": 850})
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    tab("Lists and settings")
+    page.click("[data-menu=access] >> text=Manage access")
+    for email, role in [("td@x.com", "truss_desk"), ("ts@x.com", "truss_station")]:
+        page.fill("[name=email]", email)
+        page.select_option("[name=role]", role)
+        page.click("text=Give access")
+        check("admin gives the role " + role, see(email))
+    tab("Truss")
+    page.select_option("select[aria-label='Truss contest']", "truss")
+    page.click("text=Use this contest")
+    page.click("button:has-text('Give truss IDs')")
+    check("the organiser gives the truss IDs", see("12 of 12 confirmed teams have one") and sql("select count(*) from app.trusses")[0] == 12)
+    member = sql("select p.email, t.number from app.trusses t join app.entries e on e.id = t.entry join app.profiles p on p.number = e.leader order by t.number limit 1")
+
+    page.set_viewport_size({"width": 360, "height": 640})
+    switch(member[0])
+    check("the team sees its truss ID before the day", see("Bring it to truss receiving station", ".truss-card") and "T-001" in page.inner_text(".truss-card"))
+    screen("#/truss/desk")
+    check("a participant cannot open the desk", see("no organiser access") and page.locator(".receive").count() == 0)
+
+    switch("td@x.com")
+    page.wait_for_selector("#tab-organiser:has-text('Receiving')")
+    page.click("#tab-organiser")
+    page.wait_for_selector("#truss-num")
+    check("the desk role opens the truss desk", see("of 12 received", ".rbar"))
+    for n in range(1, 8):
+        type_in("#truss-num", "%03d" % n)
+        page.wait_for_selector("#truss-weight")
+        type_in("#truss-weight", str(200 + n))
+        page.click("button:has-text('Accept and queue')")
+        page.wait_for_selector("button:has-text('Next truss')")
+        if n < 7:
+            page.click("button:has-text('Next truss')")
+    check("trusses are queued in turn", sql("select string_agg(station::text, '' order by number) from app.trusses where station is not null")[0] == "1234561"
+          and see("2nd in line"))
+    page.click("text=Undo (2 minutes)")
+    check("the desk can undo", page.locator("#truss-weight").count() == 1 or see("Accept and queue"))
+    check("and the database forgets it", sql("select count(*) from app.trusses where received_at is not null")[0] == 6)
+    page.wait_for_selector("#truss-weight")
+    type_in("#truss-weight", "207")
+    page.keyboard.press("Enter")
+    check("enter accepts", see("queued at station 1"))
+    page.goto(SITE + "#/truss/station")
+    check("the desk role cannot run a station", see("no organiser access"))
+    page.goto(SITE + "#/receive")
+    check("nor the kit screen", see("no organiser access"))
+
+    switch("ts@x.com")
+    page.wait_for_selector("#tab-organiser:has-text('Receiving')")
+    page.click("#tab-organiser")
+    page.wait_for_selector(".tcode")
+    check("a station sees its queue", page.inner_text(".tcode") == "T-001" and page.inner_text(".rbar .counter b") == "2")
+    page.click("button:has-text('Call this team')")
+    page.wait_for_selector("#truss-load")
+    check("the call is saved", sql("select called_at is not null from app.trusses where number = 1")[0])
+    # typing while the screen refreshes itself must not lose anything
+    type_in("#truss-load", "4")
+    sql("update app.trusses set station = 1, place = nextval('app.truss_place') where number = 2")   # something else on the screen changes
+    page.wait_for_timeout(6000)
+    page.keyboard.type("1.5", delay=200)
+    check("a half typed result survives a refresh", page.input_value("#truss-load") == "41.5" and see("T-002", ".upnext")
+          and page.evaluate("document.activeElement.id") == "truss-load")
+    type_in("#truss-mm", "6.2")
+    page.click("button:has-text('Save result')")
+    check("the result is saved", see("Last: T-001 41.5 kg, 6.2 mm") and sql("select load_kg = 41.5 and deform_mm = 6.2 and tested_by = 'ts@x.com' from app.trusses where number = 1")[0])
+    page.click("button:has-text('Fix (2 min)')")
+    page.fill("#fix-load", "42")
+    page.wait_for_timeout(6000)
+    check("the fix box survives a refresh", page.input_value("#fix-load") == "42")
+    page.click(".fixbox button:has-text('Save')")
+    check("a slip is fixed", see("Last: T-001 42 kg"))
+    head = page.inner_text(".tcode")
+    page.click("button:has-text('Call this team')")
+    page.click("button:has-text('Not here')")
+    check("not here sends to the back", see(head, ".upnext") and see("missed 1×", ".upnext"))
+    # the organiser moved the front truss while this screen was showing it
+    head = page.inner_text(".tcode")
+    sql("update app.trusses set station = 3 where number = %s", (int(head[2:]),))
+    page.click("button:has-text('Call this team')")
+    check("a changed queue is noticed", see("The queue changed", "#toast") or page.inner_text(".tcode") != head)
+    page.select_option("select[aria-label=Station]", "4")
+    page.wait_for_selector("button:has-text('Call this team')")
+    page.click("button:has-text('Call this team')")
+    page.wait_for_selector("#truss-load")
+    ringing = int(page.inner_text(".tcode")[2:])
+
+    # the big screen needs no sign-in
+    page.set_viewport_size({"width": 1400, "height": 850})
+    page.evaluate("localStorage.removeItem('fake-email')")
+    page.goto(SITE + "#/board")
+    page.reload()
+    page.wait_for_selector(".bst")
+    check("anyone can watch the big screen", page.locator(".bst").count() == 6 and see("Now calling", ".bgrid") and see("42 kg", ".bres"))
+    leader = sql("select p.name from app.trusses t join app.entries e on e.id = t.entry join app.profiles p on p.number = e.leader where t.number = 2")[0]
+    check("and it shows no person's name", leader not in page.inner_text(".tboard"))
+    sql("update app.trusses set called_at = null where number = %s", (ringing,))
+    page.wait_for_function("() => !document.querySelector('.bst .now.called')", timeout=8000)
+    check("the big screen updates by itself", True)
+
+    member = sql("select p.email from app.trusses t join app.entries e on e.id = t.entry join app.profiles p on p.number = e.leader where t.number = %s", (ringing,))[0]
+    page.set_viewport_size({"width": 360, "height": 640})
+    switch(member)
+    check("the team sees its place", see("you are next", ".truss-card"))
+    sql("update app.trusses set called_at = now() where number = %s", (ringing,))
+    page.locator(".truss-card .st.loud").wait_for(timeout=20000)
+    check("and is called to the station without reloading", see("Go to station 4 now", ".truss-card"))
+
+    page.set_viewport_size({"width": 1200, "height": 850})
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    tab("Truss")
+    page.wait_for_selector(".lanes")
+    page.click(".lane >> nth=4 >> button.tchip >> nth=0")
+    page.select_option("select[aria-label='Station to move to']", "6")
+    page.wait_for_timeout(11000)
+    check("the move box survives a refresh", page.input_value("select[aria-label='Station to move to']") == "6")
+    page.click("button:has-text('As next up')")
+    check("the organiser moves a truss", see("moved to station 6", "#toast") and sql("select count(*) from app.trusses where station = 6 and tested_at is null")[0] == 2)
+    page.click(".lane >> nth=5 >> button:has-text('Close')")
+    check("closing a station offers to share it out", see("would move"))
+    page.click("button:has-text('Apply')")
+    check("and the trusses are shared out", see("Carry these trusses") and sql("select count(*) from app.trusses where station = 6 and tested_at is null")[0] == 0)
+    page.click("button:has-text('Pause results')")
+    check("results can be paused", see("Show results again") and sql("select paused_at is not null from app.truss_setup")[0])
+    page.click(".truss-tab table button:has-text('Edit') >> nth=0")
+    page.fill("input[aria-label='Load in kg']", "43")
+    page.wait_for_timeout(11000)
+    check("an edit survives a refresh", page.input_value("input[aria-label='Load in kg']") == "43")
+    page.click(".truss-tab table button:has-text('Save')")
+    check("the organiser corrects a result", see("corrected", "#toast") and sql("select load_kg from app.trusses where number = 1")[0] == 43)
+    for w, h in [(360, 640), (1200, 850)]:
+        page.set_viewport_size({"width": w, "height": h})
+        check("truss tab has no sideways scroll at %d" % w, page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
     page.goto(SITE + "?demo")
     page.click("#tab-participant")

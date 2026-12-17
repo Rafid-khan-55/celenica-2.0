@@ -80,7 +80,7 @@
     var state = C.emptyState();
     var store = C.createStore(config, state);   // the read functions: lookups, stats, duplicates, CSV
     var view = "participant";
-    store.role = null;     // "admin", "payments", "volunteer", "helpdesk" or null
+    store.role = null;     // "admin", "payments", "volunteer", "helpdesk", "truss_desk", "truss_station" or null
     store.email = null;    // signed-in Google address
     store.queue = [];      // payments, for a payment checker
     store.staff = [];      // organisers, for the admin
@@ -119,6 +119,8 @@
       // A volunteer who opens the organiser address gets the scan screen, so load what that needs.
       if (which === "organiser" && /^(volunteer|helpdesk)$/.test(store.role)) which = "receive";
       view = which;
+      // The truss screens and the big screen fetch what they show themselves, and keep fetching it.
+      if (/^(desk|station|board)$/.test(which) || (which === "organiser" && /^truss_/.test(store.role))) return Promise.resolve(null);
       if (!store.email) return Promise.resolve(null);
       if (which === "receive")
         return /^(admin|volunteer|helpdesk)$/.test(store.role) ? store.loadKits().then(function () { return null; }) : Promise.resolve(null);
@@ -174,7 +176,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (14-receiving.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (15-truss.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }
@@ -246,6 +248,37 @@
     store.removeNotice = function (id) { return change("admin_remove_notice", { notice: id }); };
     store.addStaff = function (email, role) { return change("add_staff", { email: email, role: role }); };
     store.removeStaff = function (email) { return change("remove_staff", { email: email }); };
+
+    // The truss contest (15-truss.sql). Reads return a Promise of the data, changes one of {ok, errors}.
+    // A weak signal can leave a request hanging, so give up after a while. Sending it again is safe.
+    function soon(name, args) {
+      return new Promise(function (resolve, reject) {
+        var timer = setTimeout(function () { reject({ code: "", message: "Timed out" }); }, 15000);
+        call(name, args).then(function (d) { clearTimeout(timer); resolve(d); }, function (e) { clearTimeout(timer); reject(e); });
+      });
+    }
+    function send(name, args, wrap) {
+      return soon(name, args).then(function (d) { return C.result.ok(wrap ? wrap(d) : null); }, missing);
+    }
+    store.trussBoard = function () { return soon("truss_board"); };
+    store.myTruss = function () { return soon("my_truss"); };
+    store.trussFind = function (number) { return soon("truss_find", { truss: number }); };
+    store.trussStation = function (station) { return soon("truss_station", { at_station: station }); };
+    store.trussAdmin = function () { return soon("admin_truss"); };
+    store.trussAccept = function (number, grams) { return send("truss_accept", { truss: number, grams: grams }, function (d) { return d; }); };
+    store.trussUndo = function (number) { return send("truss_undo", { truss: number }); };
+    store.trussCall = function (station, number) { return send("truss_call", { at_station: station, truss: number }); };
+    store.trussAway = function (station, number) { return send("truss_away", { at_station: station, truss: number }); };
+    store.trussResult = function (station, number, kg, mm) {
+      return send("truss_result", { at_station: station, truss: number, kg: kg, mm: mm });
+    };
+    store.trussFix = function (number, kg, mm) { return send("truss_fix", { truss: number, kg: kg, mm: mm }); };
+    store.trussSet = function (changes) { return send("admin_truss_set", { changes: changes }); };
+    store.trussGiveIds = function () { return send("admin_truss_ids", {}, function (made) { return { made: made }; }); };
+    store.trussMove = function (number, station, asNext) {
+      return send("admin_truss_move", { truss: number, to_station: station, as_next: asNext });
+    };
+    store.trussShare = function (apply) { return send("admin_truss_share", { apply: apply }, function (moves) { return { moves: moves }; }); };
 
     store.ambassadorFor = function () { return state.myAmbassador || null; };
     // The counters are worked out from the loaded entries, so they follow a payment check at once.

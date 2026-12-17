@@ -18,21 +18,26 @@
   };
   // Every screen has an address, so the phone's back button works:
   // #/  #/contests  #/schedule  #/notices  #/signin  #/pass  #/receive (the scan screen)  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
+  // Truss contest: #/truss/desk  #/truss/station  #/board (the big screen, open to anyone)
   function readAddress() {
     var hash = location.hash;
     var contest = hash.match(/^#\/contest\/(.+)$/);
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
-    var tab = hash.match(/^#\/organiser\/(pay|people|contests|receive|codes|notices|more)$/);
+    var tab = hash.match(/^#\/organiser\/(pay|people|contests|receive|truss|codes|notices|more)$/);
     var page = hash.match(/^#\/(contests|schedule|notices|signin|pass)$/);
     var part = hash.match(/^#\/organiser\/more\/(lists|universities|access)$/);
     session.tab = part ? "more" : tab ? tab[1] : "home";
     session.sub = part ? part[1] : "";
-    session.view = hash === "#/receive" ? "receive" : /^#\/(organiser|manage)/.test(hash) ? "organiser" : "participant";
+    var truss = hash.match(/^#\/truss\/(desk|station)$/);
+    session.view = truss ? truss[1] : hash === "#/board" ? "board"
+      : hash === "#/receive" ? "receive" : /^#\/(organiser|manage)/.test(hash) ? "organiser" : "participant";
     session.page = contest ? "contest" : page ? page[1] : "home";
     session.contest = contest ? decodeURIComponent(contest[1]) : null;
     session.manage = manage ? { type: manage[1], id: decodeURIComponent(manage[2]) } : null;
     session.editing = session.editingAnswers = false;
   }
+  // Truss roles have one screen each. The header button takes them there.
+  var TRUSS_HOME = { truss_desk: "#/truss/desk", truss_station: "#/truss/station" };
   var live = !!(CONFIG.server && CONFIG.server.url) && /^https?:$/.test(location.protocol) &&
     !/[?&]demo\b/.test(location.search);
   var app = { config: CONFIG, session: session, store: null, live: live };
@@ -48,9 +53,11 @@
     if (!live && session.me && !app.store.user(session.me)) session.me = null;   // profile deleted by an organiser
     var role = live && app.store.role;
     if (live) document.getElementById("tab-organiser").hidden = !role;
-    var scans = role === "volunteer" || role === "helpdesk";   // their button is "Receiving", not "Organiser"
-    document.getElementById("tab-organiser").textContent = scans ? "Receiving" : "Organiser";
-    var name = session.view === "receive" ? "receive" : session.view === "organiser"
+    var scans = role === "volunteer" || role === "helpdesk";
+    // their button is "Receiving", not "Organiser"
+    document.getElementById("tab-organiser").textContent = scans || TRUSS_HOME[role] ? "Receiving" : "Organiser";
+    var SCREEN = { receive: "receive", desk: "trussDesk", station: "trussStation", board: "trussBoard" };
+    var name = SCREEN[session.view] ? SCREEN[session.view] : session.view === "organiser"
         ? (session.manage ? (session.manage.type === "entry" ? "manageEntry" : "managePerson") : "organiser")
       : session.newEmail && (session.page === "pass" || session.page === "signin") ? "profile"
       : session.page === "pass" || session.page === "signin" ? (session.me ? "dashboard" : "signIn")
@@ -60,20 +67,27 @@
       else if (!role) name = "noAccess";
       else if (role === "payments") name = "checker";
       else if (scans) name = "receive";
+      else if (TRUSS_HOME[role]) name = SCREEN[role === "truss_desk" ? "desk" : "station"];
     }
     if (live && session.view === "receive") {
       if (!app.store.email) name = "signIn";
       else if (role !== "admin" && !scans) name = "noAccess";
+    }
+    if (live && (session.view === "desk" || session.view === "station")) {
+      if (!app.store.email) name = "signIn";
+      else if (role !== "admin" && role !== "truss_" + session.view) name = "noAccess";
     }
     var screen = problem ? notice(problem, C.ui.button("Try again", function () { location.reload(); }))
       : loading ? notice("Loading...")
       : name === "noAccess" ? notice("This account has no organiser access.")
       : C.ui.safe(name, function () { return C.views[name](app); });
     // The organiser page has a low header, to leave room for the work.
-    document.body.classList.toggle("organising", session.view === "organiser" && name !== "receive");
-    var receiving = name === "receive" && !problem && !loading;
-    document.body.classList.toggle("receiving", receiving);
-    if (!receiving) C.scanner.stop();
+    // The desks and the big screen take the whole page, so the header and footer are put away.
+    var full = !problem && !loading && /^(receive|trussDesk|trussStation)$/.test(name);
+    document.body.classList.toggle("organising", session.view === "organiser" && !/^(receive|trussDesk|trussStation)$/.test(name));
+    document.body.classList.toggle("receiving", full);
+    document.body.classList.toggle("projector", name === "trussBoard" && !problem && !loading);
+    if (!full || name !== "receive") C.scanner.stop();
     document.body.classList.toggle("home", name === "home" && !problem && !loading);
     C.views.chrome(app);
     document.getElementById("app").replaceChildren(screen);
@@ -185,7 +199,8 @@
     document.getElementById("brand").addEventListener("click", function () { app.go("#/"); });
     document.getElementById("tab-organiser").addEventListener("click", function () {
       if (session.org) session.org.q = "";   // a fresh visit starts without the last search
-      app.go(live && (app.store.role === "volunteer" || app.store.role === "helpdesk") ? "#/receive" : "#/organiser");
+      app.go(live && TRUSS_HOME[app.store.role] ||
+        (live && (app.store.role === "volunteer" || app.store.role === "helpdesk") ? "#/receive" : "#/organiser"));
     });
     document.getElementById("tab-participant").addEventListener("click", function () {
       app.go(session.me || session.newEmail || (live && app.store.email) ? "#/pass" : "#/signin");

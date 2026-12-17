@@ -26,10 +26,10 @@ create or replace function app.new_number() returns int language sql as $$ selec
 
 -- only the intended functions are open to the website
 select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
-  where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info',
-  'visitors can run public_info and nothing else');
+  where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info,truss_board',
+  'visitors can run public_info and the big screen, and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 47, 'signed-in people get exactly the 47 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 62, 'signed-in people get exactly the 62 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -412,3 +412,137 @@ reset role;
 select t.ok((select stations_closed_at is null from app.settings), 'stations can be reopened');
 select t.ok((select count(*) from app.audit_log where what = 'kits' and who = 'v1@x.com') >= 3, 'history shows who gave and undid kits');
 drop table t.who;
+
+-- the truss contest (15-truss.sql). Six teams of one, five of them confirmed.
+create table t.tr (i int primary key, email text, entry int);
+grant select on t.tr to authenticated, anon;
+insert into app.contests (id, name, type, min_members, max_members, fee, sort) values ('truss', 'Truss', 'team', 1, 3, 100, 90);
+insert into app.universities (name) values ('BUET') on conflict do nothing;
+with p as (insert into app.profiles (email, name, phone, university, student_id, tshirt)
+    select 'tr' || i || '@x.com', 'Truss Person ' || i, '+880190000000' || i, 'BUET', 'TR' || i, 'M' from generate_series(1, 6) i
+    returning number, email),
+  e as (insert into app.entries (contest_id, leader, team_name, pay_method, pay_sender, pay_trx, pay_amount, pay_status)
+    select 'truss', number, 'Span ' || substr(email, 3, 1), 'bKash', '01900000000', 'TRUSSTRX' || substr(email, 3, 1), 100,
+      case when email = 'tr6@x.com' then 'pending' else 'verified' end from p
+    returning id, leader, team_name),
+  m as (insert into app.members select e.id, 'truss', e.leader, 'accepted' from e)
+insert into t.tr select substr(team_name, 6)::int, 'tr' || substr(team_name, 6) || '@x.com', id from e;
+
+set role authenticated; select t.as('admin@x.com');
+select add_staff('td@x.com', 'truss_desk'); select add_staff('ts@x.com', 'truss_station'); select add_staff('ts2@x.com', 'truss_station');
+select t.fails('select admin_truss_ids()', 'Choose the truss contest', 'no IDs before the contest is chosen');
+select t.fails($q$select admin_truss_set('{"contest":"solo"}')$q$, 'team contest', 'the truss contest is a team contest');
+select admin_truss_set('{"contest":"truss"}');
+select t.ok(admin_truss() #>> '{without_id}' = '5' and (admin_truss() #>> '{setup,stations}') = '6', 'five confirmed teams wait for an ID');
+select t.ok(admin_truss_ids() = 5, 'IDs are given to confirmed teams only');
+select t.ok(admin_truss_ids() = 0, 'and not twice');
+reset role;
+update app.entries set pay_status = 'verified' where id = (select entry from t.tr where i = 6);
+set role authenticated; select t.as('admin@x.com');
+select t.ok(admin_truss_ids() = 1, 'a late confirmation gets an ID');
+reset role;
+select t.ok((select number = 6 from app.trusses where entry = (select entry from t.tr where i = 6)), 'and it is the next number');
+-- name the trusses after the teams, to keep the rest readable
+update app.trusses set number = number + 100;
+update app.trusses x set number = r.i from t.tr r where r.entry = x.entry;
+set role anon; select t.as(null);
+select t.ok((truss_board() ->> 'waiting') = '0' and jsonb_array_length(truss_board() -> 'stations') = 6, 'anyone can see the big screen');
+select t.fails('select truss_find(1)', 'permission denied', 'visitors cannot use the desk');
+select t.fails('select admin_truss()', 'permission denied', 'or see the organiser view');
+select t.fails('select * from app.trusses', 'permission denied', 'or read the table');
+reset role; set role authenticated;
+select t.as('tr1@x.com');
+select t.ok(my_truss() ->> 'number' = '1' and my_truss() ->> 'station' is null, 'a team sees its ID before the day');
+select t.fails('select truss_find(1)', 'do not have access', 'participants cannot use the desk');
+select t.fails('select truss_accept(1, 200)', 'do not have access', 'or accept a truss');
+select t.fails('select truss_station(1)', 'do not have access', 'or open a station');
+select t.fails('select truss_result(1, 1, 50)', 'do not have access', 'or enter a result');
+select t.fails('select admin_truss_move(1, 2, true)', 'do not have access', 'or move a truss');
+select t.as('a@x.com');
+select t.ok(my_truss() is null, 'someone with no truss sees nothing');
+select t.as('v1@x.com');
+select t.fails('select truss_find(1)', 'do not have access', 'a kit volunteer is not a truss desk');
+select t.as('ts@x.com');
+select t.fails('select truss_accept(1, 200)', 'do not have access', 'a station operator cannot accept');
+select t.as('td@x.com');
+select t.fails('select truss_station(1)', 'do not have access', 'the desk cannot run a station');
+select t.fails('select admin_data()', 'do not have access', 'nor see the organiser data');
+select t.ok(truss_find(2) #>> '{truss,team}' = 'Span 2' and truss_find(2) #>> '{members,0}' = 'Truss Person 2' and truss_find(2) ->> 'total' = '6', 'the desk finds a team by truss ID');
+select t.ok(not (truss_find(2) -> 'truss') ?| array['phone', 'email', 'student_id'], 'with no phone, email or student ID');
+select t.ok(truss_find(99) ->> 'truss' is null, 'an unknown ID finds nothing');
+select t.fails('select truss_accept(99, 200)', 'No team has', 'and cannot be accepted');
+select t.fails('select truss_accept(1, 0)', 'weight', 'a weight is needed');
+select t.ok(truss_accept(1, 210) #>> '{truss,station}' = '1', 'the first truss goes to station 1');
+select t.ok(truss_accept(1, 999) ->> 'result' = 'again', 'a second try changes nothing');
+select t.ok(truss_accept(2, 200) #>> '{truss,station}' = '2' and truss_accept(3, 200) #>> '{truss,station}' = '3', 'then 2, then 3');
+select truss_accept(4, 200); select truss_accept(5, 200);
+select t.ok(truss_accept(6, 205) #>> '{truss,station}' = '6', 'and so on to station 6');
+select truss_undo(6);
+select t.ok(truss_find(6) #>> '{truss,station}' is null and truss_find(6) #>> '{truss,weight}' is null, 'the desk can undo its own accept');
+select truss_accept(6, 205);
+reset role; update app.trusses set received_at = now() - interval '3 minutes' where number = 6; set role authenticated;
+select t.fails('select truss_undo(6)', 'Only the organiser', 'not after 2 minutes');
+select t.as('admin@x.com'); select truss_undo(6); select t.as('td@x.com'); select truss_accept(6, 205);
+
+-- testing
+select t.as('ts@x.com');
+select t.ok(truss_station(1) #>> '{queue,0,number}' = '1' and truss_station(1) ->> 'waiting' = '1', 'a station sees its queue');
+select t.fails('select truss_result(1, 1, 30)', 'Call the team first', 'no result before the call');
+select t.fails('select truss_call(1, 2)', 'queue changed', 'only the truss at the front can be called');
+select truss_call(1, 1);
+select t.as('tr1@x.com');
+select t.ok((my_truss() ->> 'called')::boolean and my_truss() ->> 'ahead' = '0', 'the team is told it is being called');
+select t.as('admin@x.com');
+select t.fails('select admin_truss_move(1, 3, false)', 'being called', 'a truss being called cannot be moved');
+select admin_truss_move(5, 1, true);
+select t.as('ts@x.com');
+select t.ok(truss_station(1) #>> '{queue,0,number}' = '1' and truss_station(1) #>> '{queue,1,number}' = '5', 'moved in as next, behind the one being tested');
+select truss_away(1, 1);
+select t.ok(truss_station(1) #>> '{queue,0,number}' = '5' and truss_station(1) #>> '{queue,1,number}' = '1' and truss_station(1) #>> '{queue,1,missed}' = '1', 'not here goes to the back of the same station');
+select truss_call(1, 5);
+select t.fails('select truss_result(1, 5, null)', 'failure load', 'a load is needed');
+select truss_result(1, 5, 41.5, 6.2);
+select t.ok(truss_station(1) #>> '{last,kg}' = '41.5' and (truss_station(1) ->> 'can_fix')::boolean, 'the result is saved');
+select truss_fix(5, 42, null);
+select t.ok(truss_station(1) #>> '{last,kg}' = '42' and truss_station(1) #>> '{last,mm}' is null, 'a slip can be fixed');
+select t.as('ts2@x.com');
+select t.fails('select truss_fix(5, 1)', 'Only the organiser', 'not by another operator');
+select t.as('td@x.com');
+select t.fails('select truss_undo(5)', 'being tested or is done', 'a tested truss cannot be taken out');
+
+-- the organiser
+select t.as('admin@x.com');
+select admin_truss_move(4, 2, false);
+select t.ok((select string_agg(s ->> 'waiting', ' ' order by (s ->> 'station')::int) from jsonb_array_elements(truss_board() -> 'stations') s) = '1 2 1 0 0 1', 'moved to the end of another queue');
+select admin_truss_set('{"closed":[2]}');
+select t.ok(jsonb_array_length(admin_truss_share(false)) >= 2, 'sharing out says what would move');
+select t.ok((select count(*) from jsonb_array_elements(admin_truss() -> 'trusses') x where x ->> 'station' = '2' and x ->> 'tested_at' is null) = 2, 'and moves nothing yet');
+select admin_truss_share(true);
+select t.ok((select string_agg(s ->> 'waiting', ' ' order by (s ->> 'station')::int) from jsonb_array_elements(truss_board() -> 'stations') s) = '1 0 1 1 1 1', 'the closed station is shared out evenly');
+select t.ok(jsonb_array_length(admin_truss_share(false)) = 0, 'even queues need no moves');
+select t.fails('select admin_truss_move(1, 2, false)', 'closed', 'nothing moves to a closed station');
+select t.fails($q$select admin_truss_set('{"closed":[1,2,3,4,5,6]}')$q$, 'stay open', 'one station stays open');
+select t.fails($q$select admin_truss_set('{"stations":3}')$q$, 'still has trusses', 'a busy station cannot be removed');
+select t.fails($q$select admin_truss_set('{"contest":"team"}')$q$, 'received already', 'the contest is fixed once trusses are in');
+select admin_truss_set('{"closed":[]}');
+select t.as('ts@x.com');
+select t.fails('select admin_truss_set(''{}'')', 'do not have access', 'an operator cannot change the setup');
+select t.ok(truss_station(1) ->> 'closed' = 'false', 'reopened stations work again');
+
+-- pausing results
+select t.as('admin@x.com');
+select admin_truss_set('{"paused":true}');
+reset role; update app.truss_setup set paused_at = now() - interval '1 second';
+update app.trusses set tested_at = now() - interval '1 minute' where number = 5; set role authenticated;
+select t.as('ts@x.com');
+select truss_call(1, (truss_station(1) #>> '{queue,0,number}')::int);
+select truss_result(1, (truss_station(1) #>> '{queue,0,number}')::int, 33);
+select t.ok(jsonb_array_length(truss_board() -> 'results') = 1 and truss_board() ->> 'tested' = '2', 'paused results stay off the big screen');
+select t.as('admin@x.com');
+select admin_truss_set('{"paused":false}');
+select t.ok(jsonb_array_length(truss_board() -> 'results') = 2, 'and come back');
+select t.ok(not truss_board()::text like '%Truss Person%', 'the big screen shows no person''s name');
+select t.ok(admin_backup() ->> 'schema' = '15' and jsonb_array_length(admin_backup() #> '{tables,trusses}') = 6, 'the backup holds the trusses');
+reset role;
+select t.ok((select count(*) from app.audit_log where what = 'trusses' and who = 'ts@x.com') >= 3, 'history shows who entered results');
+drop table t.tr;

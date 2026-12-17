@@ -71,7 +71,7 @@
 
   C.views.chrome = function (app) {
     var s = app.session, organising = s.view === "organiser";
-    if (s.view === "receive") return;   // that page hides the header and footer
+    if (/^(receive|desk|station|board)$/.test(s.view)) return;   // those pages hide the header and footer
     var here = organising ? null : s.page === "contest" ? "contests" : s.page;
     var waiting = false;
     try { waiting = C.views.todo(app).length > 0; }

@@ -64,6 +64,7 @@
     var code = safe("ambassador code", function () { return C.views.ambassadorCard(app); });
     return h("div", { class: "passpage" },
       safe("what needs doing", function () { return next(app); }),
+      safe("truss card", function () { return C.views.trussCard(app, u); }),
       safe("participant pass", function () { return pass(app, u); }),
       h("div", { class: code ? "passlower" : "passlower alone" }, details, code));
   };

@@ -187,7 +187,7 @@ with sync_playwright() as p:
 
     page.click("#tab-organiser")
     check("unique headcount and money", headline() == ["3", "6", "৳700"])
-    check("eight sections", page.locator("nav.tabs button").count() == 8)
+    check("nine sections", page.locator("nav.tabs button").count() == 9)
     check("the organiser panel has a band, and only Organiser is filled in",
           "Organiser panel" in page.inner_text("#orgband") and page.locator("#tab-organiser[aria-current=page]").count() == 1 and page.locator("#tab-participant[aria-current]").count() == 0)
     check("the ID button shows the signed-in person's ID", page.locator("#tab-participant .idtext").inner_text().startswith("CEL-") and page.locator("#tab-participant .av").count() == 1)

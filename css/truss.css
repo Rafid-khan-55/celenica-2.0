@@ -1,0 +1,77 @@
+/* The truss contest: desk and station phones, the big screen, the card on My pass and the organiser's Truss tab. */
+
+/* Desk and station. They use the receiving page's layout (receiving.css). */
+.rbar strong { font: 800 18px/1.2 var(--display); }
+.found, .rpane .part { display: flex; flex-direction: column; gap: 8px; }
+.part:empty { display: none; }
+.idbox { display: flex; align-items: center; gap: 8px; }
+.idbox span { font: 800 34px/1 var(--display); }
+.rpane .idbox input { flex: 1; min-width: 0; font: 800 34px/1 var(--display); min-height: 60px; }
+.rpane input.num { font: 800 26px/1.2 var(--display); text-align: center; min-height: 54px; }
+.tcode { font: 800 56px/1 var(--display); text-align: center; background: var(--btn); color: #fff; border-radius: 12px; padding: 12px 8px; }
+.tteam { line-height: 1.35; overflow-wrap: anywhere; }
+.tteam b { display: block; font: 800 22px/1.25 var(--display); }
+.tteam span { display: block; color: var(--muted); font-size: 14px; }
+.ttag { display: inline-block; background: #ffe6a8; color: #5c3d00; border-radius: 6px; padding: 1px 8px; font-size: 13px; font-weight: 700; }
+.part > .ttag { align-self: flex-start; }
+.st.loud { background: var(--loud); color: var(--ink); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pair input { min-width: 0; width: 100%; }
+.rpane h3 { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.upnext { list-style: none; margin: 0; padding: 0; }
+.upnext li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.upnext li b { flex: 0 0 54px; }
+.upnext li span { min-width: 0; overflow-wrap: anywhere; }
+.lastline { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+.fixbox { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+/* My pass */
+.truss-slot:empty { display: none; }
+.truss-card { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.truss-card h2 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
+.truss-card p { margin: 0; }
+.truss-card button { align-self: center; }
+
+/* The big screen */
+body.projector .top, body.projector #orgband, body.projector #banner, body.projector footer.foot,
+body.projector .bottom-tabs, body.projector .demo-strip { display: none; }
+body.projector main { max-width: none; padding: 0; }
+.tboard { min-height: 100vh; background: var(--ink); color: #fff; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.tboard header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.tboard h1 { font-size: clamp(22px, 2.6vw, 40px); margin: 0; color: #fff; }
+.tboard header span { font-size: clamp(15px, 1.4vw, 22px); color: var(--on-ink-muted); }
+.tboard header button { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .55); margin: 0; }
+.tboard .offline { background: var(--loud); color: var(--ink); font-weight: 700; padding: 6px 12px; border-radius: 8px; margin: 0; }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.bst { background: #fff; color: var(--ink); border-radius: 12px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
+.bst h2 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 17px; }
+.bst h2 span:last-child { color: var(--muted); font: 500 14px/1.6 var(--body); }
+.bst .now { background: var(--card); border-radius: 10px; padding: 10px; text-align: center; min-height: 112px;
+  display: flex; flex-direction: column; justify-content: center; }
+.bst .now b { font: 800 clamp(30px, 2.8vw, 46px)/1.1 var(--display); }
+.bst .now.called { background: var(--loud); }
+.bst ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.bst li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.bst li b { flex: 0 0 48px; }
+.bres { background: #fff; color: var(--ink); border-radius: 12px; padding: 12px 16px; font-size: clamp(14px, 1.2vw, 20px); }
+.bhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bhead h2 { margin: 0; font-size: 20px; }
+@media (min-width: 1100px) { .bgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* Organiser, Truss */
+.truss-tab select.count { width: auto; }
+.truss-tab .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px;
+  display: flex; flex-direction: column; gap: 8px; }
+.truss-tab .panel.strong { border: 2px solid var(--cobalt); }
+.truss-tab .row.between { justify-content: space-between; }
+.lanes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.lane { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.lane.shut { background: var(--card); border-style: dashed; }
+.lane .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+button.tchip { background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; min-height: 36px; padding: 2px 8px;
+  font-weight: 700; font-variant-numeric: tabular-nums; }
+button.tchip.first { border: 2px solid var(--cobalt); }
+button.tchip.called { background: var(--loud); border-color: var(--loud); }
+button.tchip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.truss-tab input.cell { width: 80px; min-height: 36px; padding: 4px 6px; }

@@ -47,7 +47,7 @@
 
   var TABS = [["home", "Home", "organiserHome"], ["pay", "Payments", "organiserPayments"],
     ["people", "People", "organiserPeople"], ["contests", "Contests", "organiserContests"],
-    ["receive", "Receiving", "organiserReceiving"],
+    ["receive", "Receiving", "organiserReceiving"], ["truss", "Truss", "organiserTruss"],
     ["codes", "Ambassadors and clubs", "ambassadors"], ["notices", "Notices", "organiserNotices"], ["more", "Lists and settings", "organiserLists"]];
 
   // On a phone the sections are one row that slides sideways. Bring the open section into view (or stay
