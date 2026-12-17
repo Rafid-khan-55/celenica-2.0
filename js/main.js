@@ -37,6 +37,8 @@
     session.editing = session.editingAnswers = false;
   }
   // Truss roles have one screen each. The header button takes them there.
+  // The top button names the person's job. "Organiser" is kept free for a future look-only role.
+  var BUTTON = { admin: "Admin", payments: "Payments", volunteer: "Receiving", helpdesk: "Help desk", truss_desk: "Truss desk", truss_station: "Testing" };
   var TRUSS_HOME = { truss_desk: "#/truss/desk", truss_station: "#/truss/station" };
   var live = !!(CONFIG.server && CONFIG.server.url) && /^https?:$/.test(location.protocol) &&
     !/[?&]demo\b/.test(location.search);
@@ -54,8 +56,7 @@
     var role = live && app.store.role;
     if (live) document.getElementById("tab-organiser").hidden = !role;
     var scans = role === "volunteer" || role === "helpdesk";
-    // their button is "Receiving", not "Organiser"
-    document.getElementById("tab-organiser").textContent = scans || TRUSS_HOME[role] ? "Receiving" : "Organiser";
+    document.getElementById("tab-organiser").textContent = BUTTON[role] || "Admin";
     var SCREEN = { receive: "receive", desk: "trussDesk", station: "trussStation", board: "trussBoard" };
     var name = SCREEN[session.view] ? SCREEN[session.view] : session.view === "organiser"
         ? (session.manage ? (session.manage.type === "entry" ? "manageEntry" : "managePerson") : "organiser")

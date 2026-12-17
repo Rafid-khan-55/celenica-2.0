@@ -244,7 +244,7 @@ with sync_playwright() as p:
     check("admin lands on the home section", see("Waiting for you"))
     tab("Payments")
     check("admin sees the payments", see("TRX00000002"))
-    check("the organiser panel has its band, with sign out, and Organiser is the filled button", see("Organiser panel", "#orgband") and see("Sign out", "#orgband")
+    check("the organiser panel has its band, with sign out, and Admin is the filled button", see("Admin panel", "#orgband") and page.inner_text("#tab-organiser") == "Admin" and see("Sign out", "#orgband")
           and page.locator("#tab-organiser[aria-current=page]").count() == 1 and page.locator("#tab-participant[aria-current]").count() == 0)
     check("an organiser with no ID yet gets a Make my ID button (the words hide on a phone, the label stays)", page.get_attribute("#tab-participant", "aria-label") == "Make my ID" and page.evaluate("document.querySelector('#tab-participant .idtext').textContent") == "Make my ID")
     tab("Notices")
@@ -589,7 +589,7 @@ with sync_playwright() as p:
     check("checker confirms in place", page.locator("li.payment").first.locator("strong").inner_text() == trx
           and called == ["set_payment_status"])
     check("checker screen fits a phone", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-    check("the header stays on one line on a phone, with Organiser and the ID side by side", page.evaluate("document.querySelector('.top .bar').getBoundingClientRect().height") < 90
+    check("the header stays on one line on a phone, with Admin and the ID side by side", page.evaluate("document.querySelector('.top .bar').getBoundingClientRect().height") < 90
           and page.locator("#tab-organiser").is_visible() and page.locator("#tab-participant .av").is_visible())
     # An organiser who makes an ID: the header knows them on the organiser page, even after a reload, before their pass is opened.
     page.click("#tab-participant")
@@ -766,7 +766,7 @@ with sync_playwright() as p:
     check("a participant cannot open the desk", see("no organiser access") and page.locator(".receive").count() == 0)
 
     switch("td@x.com")
-    page.wait_for_selector("#tab-organiser:has-text('Receiving')")
+    page.wait_for_selector("#tab-organiser:has-text('Truss desk')")
     page.click("#tab-organiser")
     page.wait_for_selector("#truss-num")
     check("the desk role opens the truss desk", see("of 12 received", ".rbar"))
@@ -793,7 +793,7 @@ with sync_playwright() as p:
     check("nor the kit screen", see("no organiser access"))
 
     switch("ts@x.com")
-    page.wait_for_selector("#tab-organiser:has-text('Receiving')")
+    page.wait_for_selector("#tab-organiser:has-text('Testing')")
     page.click("#tab-organiser")
     page.wait_for_selector(".tcode")
     check("a station sees its queue", page.inner_text(".tcode") == "T-001" and page.inner_text(".rbar .counter b") == "2")
@@ -849,7 +849,7 @@ with sync_playwright() as p:
     switch(member)
     check("the team sees its place", see("you are next", ".truss-card"))
     sql("update app.trusses set called_at = now() where number = %s", (ringing,))
-    page.locator(".truss-card .st.loud").wait_for(timeout=20000)
+    page.locator(".truss-card.loud").wait_for(timeout=20000)
     check("and is called to the station without reloading", see("Go to station 4 now", ".truss-card"))
 
     page.set_viewport_size({"width": 1200, "height": 850})

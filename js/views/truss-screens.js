@@ -311,15 +311,14 @@
 
   ///////////////////////////////////////////////// the team's card on My pass
 
-  function state(t) {
-    var h = C.ui.h;
-    var box = function (kind, title, text) { return h("div", { class: "st " + kind, role: "status" }, h("b", null, title), text || null); };
-    if (t.tested_at) return box("yes", "Tested: " + t.kg + " kg", (t.mm == null ? "" : "Deformation " + t.mm + " mm · ") + "Weight " + t.weight + " g");
-    if (!t.received_at) return box("info", "Bring it to truss receiving station");
-    if (t.closed) return box("info", "Station " + t.station + " is closed", "Your station will change. Watch this card.");
-    if (t.called) return box("loud", "Go to station " + t.station + " now", "They are calling your truss.");
-    return box("info", "Station " + t.station + " · " + (t.ahead ? t.ahead + " ahead of you" : "you are next"),
-      t.missed ? "You missed your call, so you moved to the back." : "Stay close. Your place can change.");
+  // What the team's card says at each stage. The tone colours the whole card.
+  function stage(t) {
+    if (t.tested_at) return { tone: "yes", title: "Failed at " + t.kg + " kg", text: "Weight " + t.weight + " g" + (t.mm == null ? "" : " · Deformation " + t.mm + " mm") };
+    if (!t.received_at) return { title: "Bring it to truss receiving station", text: "Write " + C.truss.code(t.number) + " big on the truss. It is your ID, not your test order." };
+    if (t.closed) return { title: "Station " + t.station + " is closed", text: "Your station will change. Watch this card." };
+    if (t.called) return { tone: "loud", title: "Go to station " + t.station + " now", text: "They are calling your truss." };
+    return { title: "Station " + t.station + " · " + (t.ahead ? t.ahead + " ahead of you" : "you are next"),
+      text: t.missed ? "You missed your call, so you moved to the back." : "Stay close. Your place can change." };
   }
 
   // Empty for everyone who has no truss. Fills itself in, and keeps itself up to date until the result is in.
@@ -333,12 +332,10 @@
       if (key === shown) return;
       shown = key;
       if (!t) return holder.replaceChildren();
-      holder.replaceChildren(h("section", { class: "sheet truss-card" },
-        h("h2", null, "Your truss · " + t.team),
-        h("div", { class: "tcode" }, C.truss.code(t.number)),
-        t.tested_at || t.received_at ? null : h("p", { class: "hint" }, h("strong", null, "This is your truss ID, not your test order."), " Write it big on the truss."),
-        state(t),
-        C.ui.button("See all queues", function () { app.go("#/board"); }, "quiet small")));
+      var now = stage(t);
+      holder.replaceChildren(C.ui.ticket({ cls: "truss-card", tone: now.tone, title: now.title, text: now.text,
+        label: "Truss · " + (/^team\b/i.test(t.team) ? t.team : "Team " + t.team), stubLabel: "Truss ID", code: C.truss.code(t.number),
+        linkText: "See all queues", onLink: function () { app.go("#/board"); } }));
     }
     function fetch() {
       C.views.ask(store.myTruss(u.id), function (t) {

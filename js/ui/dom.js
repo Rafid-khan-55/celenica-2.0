@@ -23,6 +23,17 @@
     return h("button", { type: "button", class: cls, onclick: onclick }, label);
   };
 
+  // A contest card shaped like the pass: what is happening, and the team's number on a tear-off side (on top on a phone).
+  // t: { cls, tone ("" navy, "loud" act now, "yes" done), label, title, text, stubLabel, code, linkText, onLink }
+  C.ui.ticket = function (t) {
+    return h("section", { class: ["ticket", t.tone, t.cls].filter(Boolean).join(" ") },
+      h("div", { class: "main" },
+        h("p", { class: "lab" }, t.label),
+        h("div", { role: "status" }, h("h2", null, t.title), t.text ? h("p", null, t.text) : null),
+        t.onLink ? h("button", { type: "button", class: "go", onclick: t.onLink }, t.linkText, h("span", { "aria-hidden": "true" }, " ›")) : null),
+      h("div", { class: "side" }, h("p", { class: "lab" }, t.stubLabel), h("strong", null, t.code)));
+  };
+
   // For actions that cannot be undone: the first press asks, the second does it.
   C.ui.confirmButton = function (label, onConfirm) {
     var armed = false;

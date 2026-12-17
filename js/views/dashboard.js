@@ -1,4 +1,4 @@
-// Screen: My pass. The pass, what needs doing, the person's details and their ambassador code.
+// Screen: My pass. Alerts, the pass, contest cards, the person's details and their ambassador code.
 // On a phone it is one column. On a computer the pass lies across the top (css/components.css).
 (function (C) {
   "use strict";
@@ -51,10 +51,14 @@
       C.ui.button("Choose your contests", function () { app.go("#/contests"); }));
   }
 
-  function next(app) {
+  // Alerts go above the pass. The nudge to pick a contest goes below it.
+  function alerts(app) {
     var list = C.views.todo(app);
-    if (list.length) return attention(app, list);
-    return C.views.myContests(app).some(function (x) { return x.status; }) ? null : choose(app);
+    return list.length ? attention(app, list) : null;
+  }
+  function nudge(app) {
+    if (C.views.todo(app).length || C.views.myContests(app).some(function (x) { return x.status; })) return null;
+    return choose(app);
   }
 
   C.views.dashboard = function (app) {
@@ -63,9 +67,10 @@
     var details = safe("profile", function () { return C.views.profilePanel(app, u); });
     var code = safe("ambassador code", function () { return C.views.ambassadorCard(app); });
     return h("div", { class: "passpage" },
-      safe("what needs doing", function () { return next(app); }),
-      safe("truss card", function () { return C.views.trussCard(app, u); }),
+      safe("what needs doing", function () { return alerts(app); }),
       safe("participant pass", function () { return pass(app, u); }),
+      safe("truss card", function () { return C.views.trussCard(app, u); }),   // contest cards sit under the pass
+      safe("choose contests", function () { return nudge(app); }),
       h("div", { class: code ? "passlower" : "passlower alone" }, details, code));
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

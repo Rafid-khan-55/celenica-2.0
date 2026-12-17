@@ -3,12 +3,22 @@
   "use strict";
   C.views = C.views || {};
 
+  function house() {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), line = document.createElementNS(ns, "path");
+    var box = { viewBox: "0 0 24 24", width: 22, height: 22, fill: "none", stroke: "currentColor", "stroke-width": 2,
+      "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" };
+    Object.keys(box).forEach(function (k) { svg.setAttribute(k, box[k]); });
+    line.setAttribute("d", "M3 11l9-8 9 8M5 9.500V21h14V9.500M10 21v-6h4v6");
+    svg.append(line);
+    return svg;
+  }
+
   C.views.trussBoard = function (app) {
     var h = C.ui.h, store = app.store, code = C.truss.code, uni = C.truss.shortName;
-    var counts = h("span"), strip = h("div"), grid = h("div", { class: "bgrid" }), results = h("div", { class: "bres" });
+    var counts = h("p"), strip = h("div"), grid = h("div", { class: "bgrid" }), results = h("div", { class: "bres" });
     var root = h("div", { class: "tboard" },
-      h("header", null, h("h1", null, "CELENCIA 2.0 · Truss testing"), counts,
-        C.ui.button("Back to the site", function () { app.back("#/"); }, "small")),
+      h("header", null, h("div", null, h("h1", null, "CELENCIA 2.0 · Truss testing"), counts),
+        h("button", { type: "button", "aria-label": "Home", title: "Back to the site", onclick: function () { app.back("#/"); } }, house())),
       strip, grid, results);
     var shown = null;
 

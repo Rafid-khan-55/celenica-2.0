@@ -27,20 +27,19 @@
 
 /* My pass */
 .truss-slot:empty { display: none; }
-.truss-card { display: flex; flex-direction: column; gap: 10px; margin: 0; }
-.truss-card h2 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
-.truss-card p { margin: 0; }
-.truss-card button { align-self: center; }
 
 /* The big screen */
 body.projector .top, body.projector #orgband, body.projector #banner, body.projector footer.foot,
 body.projector .bottom-tabs, body.projector .demo-strip { display: none; }
 body.projector main { max-width: none; padding: 0; }
 .tboard { min-height: 100vh; background: var(--ink); color: #fff; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-.tboard header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.tboard header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.tboard header > div { min-width: 0; }
 .tboard h1 { font-size: clamp(22px, 2.6vw, 40px); margin: 0; color: #fff; }
-.tboard header span { font-size: clamp(15px, 1.4vw, 22px); color: var(--on-ink-muted); }
-.tboard header button { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .55); margin: 0; }
+.tboard header p { margin: 6px 0 0; font-size: clamp(15px, 1.4vw, 22px); color: var(--on-ink-muted); }
+.tboard header button { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 10px;
+  background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .4); }
+.tboard header :focus-visible { outline-color: var(--accent); }
 .tboard .offline { background: var(--loud); color: var(--ink); font-weight: 700; padding: 6px 12px; border-radius: 8px; margin: 0; }
 .bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
 .bst { background: #fff; color: var(--ink); border-radius: 12px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }

@@ -41,7 +41,7 @@
     return { id: id, signedIn: !!(id || s.newEmail || (app.live && st.email)), initial: ((name || email || "?").trim().charAt(0) || "?").toUpperCase() };
   }
 
-  // Top right: "Sign in", or your ID. Organisers also get an "Organiser" button. A filled button is where you are now.
+  // Top right: "Sign in", or your ID. Anyone with a role also gets a button named after it (main.js). A filled button is where you are now.
   function account(app, organising) {
     var h = C.ui.h, s = app.session, me = who(app);
     var org = document.getElementById("tab-organiser"), pass = document.getElementById("tab-participant");
@@ -62,8 +62,9 @@
   // A band under the header while in the organiser panel, so it is clear which side you are on.
   function band(app, organising) {
     var h = C.ui.h, el = document.getElementById("orgband");
+    var checker = app.live && app.store.role === "payments";
     el.replaceChildren.apply(el, organising ? [h("div", { class: "in" },
-      h("span", null, h("strong", null, "Organiser panel."), " Only organisers see this."),
+      h("span", null, h("strong", null, checker ? "Payment checking." : "Admin panel."), checker ? " Only the admin and payment checkers see this." : " Only the admin sees this."),
       h("span", { class: "row" },
         C.ui.button("View the site", function () { app.go("#/"); }, "quiet small"),
         app.live ? C.ui.button("Sign out", app.signOut, "quiet small") : null))] : []);

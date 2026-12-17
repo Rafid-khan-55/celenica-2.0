@@ -188,8 +188,8 @@ with sync_playwright() as p:
     page.click("#tab-organiser")
     check("unique headcount and money", headline() == ["3", "6", "৳700"])
     check("nine sections", page.locator("nav.tabs button").count() == 9)
-    check("the organiser panel has a band, and only Organiser is filled in",
-          "Organiser panel" in page.inner_text("#orgband") and page.locator("#tab-organiser[aria-current=page]").count() == 1 and page.locator("#tab-participant[aria-current]").count() == 0)
+    check("the admin panel has a band, and only Admin is filled in",
+          page.inner_text("#tab-organiser") == "Admin" and "Admin panel" in page.inner_text("#orgband") and page.locator("#tab-organiser[aria-current=page]").count() == 1 and page.locator("#tab-participant[aria-current]").count() == 0)
     check("the ID button shows the signed-in person's ID", page.locator("#tab-participant .idtext").inner_text().startswith("CEL-") and page.locator("#tab-participant .av").count() == 1)
     tab("Notices")
     check("the preview starts with a placeholder", "Your heading shows here" in page.inner_text(".compose .preview"))
@@ -507,22 +507,21 @@ with sync_playwright() as p:
 
     def shape(name):
         shot(name)
-        wide = page.viewport_size["width"] > 760
         p, d = box(".pass"), box(".passlower .details")
-        first = page.locator(".passpage > :first-child:not(.pass)")
         ok = no_sideways_scroll() and abs(p["width"] - d["width"]) < 2 and p["y"] < d["y"]
-        if first.count():
-            n = first.bounding_box()
-            ok = ok and (p["y"] < n["y"] if wide else n["y"] < p["y"])
+        if page.locator(".passpage > .todo").count():   # alerts sit above the pass
+            ok = ok and box(".passpage > .todo")["y"] < p["y"]
+        if page.locator(".passpage > .choose").count():   # the nudge sits below it
+            ok = ok and box(".passpage > .choose")["y"] > p["y"]
         return ok
 
-    check("on a computer the pass is as wide as what is under it, and comes first", shape("new-wide"))
+    check("on a computer the pass is as wide as what is under it, above the nudge", shape("new-wide"))
     check("with no QR yet the ID sits to the right of the name", box(".pass .code")["x"] > box(".pass .who")["x"] + box(".pass .who")["width"] - 1)
     for w in (900, 761):
         page.set_viewport_size({"width": w, "height": 800})
         check(f"and at {w} wide", shape(f"new-{w}"))
     page.set_viewport_size({"width": 360, "height": 740})
-    check("on a phone what needs doing comes above the pass", shape("new-phone"))
+    check("on a phone the pass still comes before the nudge", shape("new-phone"))
     page.set_viewport_size({"width": 1200, "height": 850})
 
     open_contest("team")

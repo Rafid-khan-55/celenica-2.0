@@ -45,7 +45,6 @@
 .todo-rows b { color: var(--cobalt); white-space: nowrap; }
 .choose > button { width: 100%; margin-top: 12px; }
 @media (min-width: 761px) {
-  .passpage > .pass { order: -1; }   /* on a computer the pass comes first */
   .choose { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
   .choose > button { width: auto; flex: none; margin: 0; }
   .passlower { grid-template-columns: 1fr 1fr; }
@@ -58,6 +57,31 @@
   .passlower.alone dl.facts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
   .passlower.alone dl.facts dd { margin-right: 26px; }
   .passlower.alone > .editprofile { max-width: 480px; }
+}
+
+/* A contest ticket (C.ui.ticket), used on My pass under the pass. */
+.ticket { display: grid; grid-template-columns: minmax(0, 1fr) 210px; background: var(--ink); color: #fff; border-radius: 18px; overflow: hidden; }
+.ticket .main { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px 32px; min-width: 0; overflow-wrap: anywhere; }
+.ticket h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
+.ticket p { margin: 0; font-size: 14px; color: var(--on-ink-muted); }
+.ticket button.go { background: none; border: 0; border-radius: 4px; padding: 6px 0 0; font-size: 14px; color: #fff; }
+.ticket .side { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px;
+  border-left: 2px dashed rgba(255, 255, 255, .35); }
+.ticket .side strong { font: 800 44px/1 var(--display); white-space: nowrap; }
+.ticket :focus-visible { outline-color: var(--accent); }
+.ticket.loud { background: var(--loud); color: var(--ink); }
+.ticket.loud p, .ticket.loud button.go { color: var(--ink); }
+.ticket.loud .side { border-color: rgba(29, 45, 86, .35); }
+.ticket.loud :focus-visible { outline-color: var(--ink); }
+.ticket.yes { background: var(--ok); }
+.ticket.yes p { color: #d9f3ea; }
+@media (max-width: 760px) {
+  .ticket { grid-template-columns: minmax(0, 1fr); }
+  .ticket .main { padding: 14px 18px 18px; }
+  .ticket .side { order: -1; flex-direction: row; justify-content: space-between; padding: 12px 18px;
+    border-left: 0; border-bottom: 2px dashed rgba(255, 255, 255, .35); }
+  .ticket.loud .side { border-color: rgba(29, 45, 86, .35); }
+  .ticket .side strong { font-size: 34px; }
 }
 
 /* The second group on the Contests page */
