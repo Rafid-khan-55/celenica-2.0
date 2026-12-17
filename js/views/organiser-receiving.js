@@ -3,6 +3,14 @@
   "use strict";
   C.views = C.views || {};
 
+  // One setting: its name and where it stands on the left, the button that changes it on the right.
+  function setting(name, state, button) {
+    var h = C.ui.h;
+    return h("div", { class: "setting" }, h("div", { class: "what" }, h("strong", null, name), h("div", { class: "hint" }, state)), button);
+  }
+  // A short button whose full meaning is read out to screen readers.
+  function named(button, label) { button.setAttribute("aria-label", label); return button; }
+
   C.views.organiserReceiving = function (app) {
     var h = C.ui.h, store = app.store;
     var data = store.kitData();
@@ -43,16 +51,15 @@
             }, "quiet small"),
             h("span", { class: "hint" }, settings.sizes_locked ? "Participants cannot change their size now." : "Participants can still change their size. Lock it before ordering."))),
         h("section", { class: "sheet" }, h("h2", null, "Passes and stations"),
-          h("div", { class: "row" },
-            C.ui.button(settings.qr ? "Hide the QR from passes" : "Show the QR on passes", function () {
+          setting("QR on passes", settings.qr ? "On. Every confirmed participant sees their QR and station."
+            : "Off. Switch this on in event week.",
+            named(C.ui.button(settings.qr ? "Hide" : "Show", function () {
               set({ qr: !settings.qr }, settings.qr ? "QR hidden" : "QR is now on the passes");
-            }, "quiet small"),
-            h("span", { class: "hint" }, settings.qr ? "Every confirmed participant sees their QR and station." : "Switch this on in event week.")),
-          h("div", { class: "row" },
+            }, "quiet small"), settings.qr ? "Hide the QR from passes" : "Show the QR on passes")),
+          setting("Stations", closed ? "Closed at " + C.views.clock(settings.closed_at) + ". Only the help desk can give kits."
+            : "Open. After closing, late comers collect at the help desk. Move the leftover kits there.",
             closed ? C.ui.button("Reopen stations", function () { set({ closed: false }, "Stations reopened"); }, "quiet small")
-              : C.ui.confirmButton("Close stations", function () { set({ closed: true }, "Stations closed"); }),
-            h("span", { class: "hint" }, closed ? "Closed at " + C.views.clock(settings.closed_at) + ". Only the help desk can give kits."
-              : "After closing, late comers collect at the help desk. Move the leftover kits there.")))
+              : C.ui.confirmButton("Close stations", function () { set({ closed: true }, "Stations closed"); })))
       ];
     }
 

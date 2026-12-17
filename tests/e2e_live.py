@@ -630,8 +630,8 @@ with sync_playwright() as p:
     page.locator(".station .part").first.wait_for(timeout=5000)
     check("the split is saved", sql("select jsonb_array_length(station_plan) from app.settings")[0] > 0)
     page.click(".chip:has-text('Live count')")
-    page.click("text=Show the QR on passes")
-    check("the QR is switched on", see("Hide the QR from passes"))
+    page.click("[aria-label='Show the QR on passes']")
+    check("the QR is switched on", see("On. Every confirmed participant"))
     page.click("text=Lock size changes")
     check("sizes can be locked", see("Unlock size changes"))
 

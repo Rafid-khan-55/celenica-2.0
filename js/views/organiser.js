@@ -50,6 +50,21 @@
     ["receive", "Receiving", "organiserReceiving"],
     ["codes", "Ambassadors and clubs", "ambassadors"], ["notices", "Notices", "organiserNotices"], ["more", "Lists and settings", "organiserLists"]];
 
+  // On a phone the sections are one row that slides sideways. Bring the open section into view (or stay
+  // where the row was slid to, if the section has not changed) and fade whichever edge has more beyond it.
+  function keepInView(org, name, row, nav, current) {
+    function fades() {
+      row.classList.toggle("more-left", nav.scrollLeft > 2);
+      row.classList.toggle("more-right", nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 2);
+    }
+    nav.addEventListener("scroll", function () { org.slid = { name: name, x: nav.scrollLeft }; fades(); });
+    requestAnimationFrame(function () {   // the row has no width until it is on the page
+      nav.scrollLeft = org.slid && org.slid.name === name ? org.slid.x
+        : current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+      fades();
+    });
+  }
+
   C.views.organiser = function (app) {
     var h = C.ui.h, org = C.views.organiserState(app);
     var tab = TABS.filter(function (t) { return t[0] === app.session.tab; })[0] || TABS[0];
@@ -78,11 +93,14 @@
       placeholder: "Search TrxID, phone, name or ID", autocomplete: "off",
       oninput: function () { org.q = box.value; draw(); } });
     draw();
+    var nav = h("nav", { class: "tabs", "aria-label": "Organiser sections" }, tabs);
+    var row = h("div", { class: "tabwrap" }, nav);
+    keepInView(org, tab[0], row, nav, tabs[TABS.indexOf(tab)]);
     return h("div", { class: "stack organiser" },
       app.live ? null : h("p", { class: "hint" }, "In the real site only organisers can open this page."),
       h("div", { class: "toolbar" }, box,
         app.live ? C.ui.button("Refresh", app.refresh, "quiet small") : null),
-      h("nav", { class: "tabs", "aria-label": "Organiser sections" }, tabs),
+      row,
       body);
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

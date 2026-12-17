@@ -51,6 +51,11 @@ body.receiving main { padding: 0; max-width: 480px; }
 .station progress { width: 100%; height: 8px; accent-color: var(--ok); }
 .station .part { margin-top: 10px; font-size: 14px; }
 .station .part select { margin-top: 2px; }
+.setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 14px 0; border-top: 1px solid var(--line); }
+.setting .what { flex: 1 1 220px; }
+.sheet h2 + .setting { margin-top: 10px; }
+.setting:last-child { padding-bottom: 0; }
 .shirts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 12px; }
 .shirts b { display: block; font: 800 28px/1.1 var(--display); }
 .receiving-tab input.count { width: 90px; }

@@ -11,6 +11,19 @@ nav.tabs button.tab { background: transparent; color: var(--muted); border: 0; b
   border-radius: 0; padding: 10px 12px; }
 nav.tabs button.tab[aria-current="page"] { background: transparent; color: var(--ink); border-color: var(--focus); }
 
+/* Phones: one row of sections that slides sideways, however many there are. */
+@media (max-width: 760px) {
+  .tabwrap { position: relative; }
+  .tabwrap nav.tabs { position: relative; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabwrap nav.tabs::-webkit-scrollbar { display: none; }
+  .tabwrap nav.tabs button.tab { flex: none; white-space: nowrap; }
+  .tabwrap nav.tabs button.tab:focus-visible { outline-offset: -3px; }
+  .tabwrap::before, .tabwrap::after { content: ""; position: absolute; top: 0; bottom: 1px; width: 36px; pointer-events: none; opacity: 0; }
+  .tabwrap::before { left: 0; background: linear-gradient(90deg, var(--paper), transparent); }
+  .tabwrap::after { right: 0; background: linear-gradient(270deg, var(--paper), transparent); }
+  .tabwrap.more-left::before, .tabwrap.more-right::after { opacity: 1; }
+}
+
 button.chip { background: #fff; color: var(--cobalt); border-radius: 22px; padding: 6px 16px; }
 button.chip[aria-pressed="true"] { background: var(--cobalt); color: #fff; }
 .filters select { width: auto; }

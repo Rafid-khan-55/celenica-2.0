@@ -387,7 +387,8 @@ with sync_playwright() as p:
     check("a university can be moved to another station", page.locator(".station").nth(6).locator(".part").count() >= 1)
     shot("split")
     page.click(".chip:has-text('Live count')")
-    page.click("text=Show the QR on passes")
+    page.click("[aria-label='Show the QR on passes']")
+    check("the setting says it is on", "On. Every confirmed" in page.inner_text(".receiving-tab"))
     shot("live")
     page.click("#tab-participant")
     sign_in("arif@example.com") if page.locator(".pass").count() == 0 else None
@@ -439,6 +440,21 @@ with sync_playwright() as p:
     page.wait_for_selector(".receiving-tab")
     check("Exit goes back to the Receiving tab", headline()[0] == "1" and page.locator(".top").is_visible())
     check("the Receiving tab has no sideways scroll on a phone", no_sideways_scroll())
+    page.wait_for_timeout(200)
+    row = page.evaluate("""() => { const nav = document.querySelector('nav.tabs'), n = nav.getBoundingClientRect(),
+        tops = [...nav.children].map(b => b.offsetTop), on = nav.querySelector('[aria-current]').getBoundingClientRect();
+        return { lines: new Set(tops).size, shown: on.left >= n.left - 1 && on.right <= n.right + 1,
+          more: document.querySelector('.tabwrap').className, slides: nav.scrollWidth > nav.clientWidth }; }""")
+    check("on a phone the sections are one row that slides", row["lines"] == 1 and row["slides"])
+    check("the open section is in view, with a fade where there is more", row["shown"] and "more-left" in row["more"] and "more-right" in row["more"])
+    page.evaluate("() => { document.querySelector('nav.tabs').scrollLeft = 9999; }")
+    page.wait_for_timeout(100)
+    check("at the end of the row the right fade goes", "more-right" not in page.locator(".tabwrap").get_attribute("class"))
+    apart = lambda: page.evaluate("() => { const [a, b] = [...document.querySelectorAll('.setting button')].map(x => x.getBoundingClientRect()); return b.top - a.bottom; }")
+    check("the two setting buttons do not touch on a phone", apart() > 12)
+    page.set_viewport_size({"width": 1200, "height": 850})
+    check("or on a computer, where the sections are still one plain row", apart() > 12 and page.evaluate("() => { const n = document.querySelector('nav.tabs'); return n.scrollWidth <= n.clientWidth; }"))
+    page.set_viewport_size({"width": 360, "height": 640})
     shot("live-phone")
     page.set_viewport_size({"width": 1200, "height": 850})
     page.reload()   # signs the demo out again
