@@ -1,4 +1,4 @@
-// Screen: the home page, for everyone. Banner, contests, key dates, sponsors and common questions.
+// Screen: the home page, for everyone. Banner, key dates, sponsors and common questions. The contests have their own page.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -128,7 +128,6 @@
       safe("banner", function () { return hero(app); }),
       safe("latest notice", function () { return latest(app); }),
       h("div", { class: "wrap" },
-        safe("contest list", function () { return C.views.contestsSection(app, "h2"); }),
         safe("key dates", function () { return dates(app); }),
         safe("sponsors", function () { return sponsors(app); }),
         safe("common questions", function () { return faq(app); })));

@@ -123,7 +123,14 @@ def pay_row(trx):
     return page.locator(f".pay-row[data-trx={trx}]")
 
 
+def contests():
+    page.click(("#menu" if page.locator("#menu").is_visible() else "#tabs") + " >> text=Contests")
+    page.wait_for_selector("#contests-box")
+
+
 def open_contest(cid):
+    if page.locator(f"[data-contest={cid}]").count() == 0:
+        contests()
     page.click(f"[data-contest={cid}]")
     page.wait_for_selector(".cols")
 
@@ -147,7 +154,9 @@ with sync_playwright() as p:
     page.route("https://fonts.googleapis.com/**", lambda r: r.abort())
 
     page.goto(SITE)
-    check("visitor sees the home page with its contests", see("Get your Celencia ID") and page.locator(".ccard").count() == 6)
+    check("visitor sees the home page, with no contest list on it", see("Get your Celencia ID") and page.locator(".ccard").count() == 0)
+    contests()
+    check("and finds the contests in their own tab, as one list", page.locator(".ccard").count() == 6 and page.locator("#contests-box h2").count() == 0)
     check("home page shows the sample notice board empty", page.locator("button.latest").count() == 0 and page.locator("#banner button").count() == 0)
     page.click("#menu >> text=Notices") if page.locator("#menu").is_visible() else page.click("#tabs >> text=Notices")
     check("the Notices page says there are none", see("No notices yet."))
@@ -205,6 +214,21 @@ with sync_playwright() as p:
 
     switch("b@x.com")
     page.wait_for_selector(".pass")
+    check("the invited person sees it on My pass, with a dot on Contests", see("1 team invite", ".todo") and page.locator("#menu .dot").count() == 1)
+    contests()
+    check("and under Your contests", page.locator("#contests-box h1").inner_text() == "Your contests" and page.locator("[data-contest=team] .status.invited").count() == 1)
+    page.click("#brand")
+    with psycopg.connect(dbname=DB, autocommit=True) as c:   # the leader takes the invite back while the site is open
+        held = c.execute("delete from app.members where status = 'invited' returning entry_id, contest_id, profile").fetchone()
+    contests()
+    page.wait_for_selector(".status.invited", state="detached")
+    check("opening Contests looks again, with no reload", page.locator("#contests-box h2").count() == 0 and page.locator(".dot").count() == 0)
+    page.click("#brand")
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("insert into app.members (entry_id, contest_id, profile, status) values (%s, %s, %s, 'invited')", held)
+    contests()
+    page.wait_for_selector("[data-contest=team] .status.invited")
+    check("and a new invite appears, with its dot", page.locator("#menu .dot").count() == 1)
     open_contest("team")
     page.click("text=Join team")
     check("invite can be accepted", see("Your registration"))
@@ -644,6 +668,7 @@ with sync_playwright() as p:
 
     switch("vol@x.com")
     page.wait_for_selector("#tab-organiser:visible")
+    page.wait_for_selector("#tab-organiser:has-text('Receiving')")   # the button can be read before the role has loaded
     check("a volunteer's button says Receiving", page.inner_text("#tab-organiser") == "Receiving")
     page.click("#tab-organiser")
     page.wait_for_selector(".receive")

@@ -21,14 +21,11 @@ with sync_playwright() as p:
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.goto(URL)
 
-    # The home page, before anyone signs in: banner, contests, dates, sponsors, questions. No sign-in box here.
+    # The home page, before anyone signs in: banner, dates, sponsors, questions. No sign-in box and no contest list here.
     check("home page shows the banner and the ID card", page.locator(".hero").count() == 1 and "CEL-" in page.inner_text(".idcard .code"))
     check("the banner shows the days to the event", page.locator(".idcard .days").count() == 1)
     check("home page has no sign-in box, only a button", page.locator("[name=email]").count() == 0 and page.locator("#tab-participant").inner_text() == "Sign in")
-    check("home page lists every contest as a card", page.locator("#contests-box .ccard").count() == 6)
-    page.click("#contests-box .chip:has-text('Team')")
-    check("the Team filter keeps only team contests", page.locator("#contests-box .ccard").count() == 3)
-    page.click("#contests-box .chip:has-text('All')")
+    check("home page lists no contests, only a button to them", page.locator(".ccard").count() == 0 and page.locator(".hero >> text=See the contests").count() == 1)
     check("home page shows the dates to remember", page.locator(".keydates > div").count() == 4)
     check("home page shows sponsors and partners", page.locator(".sponsors > *").count() == 4)
     check("common questions open and close", page.locator(".faq p").count() == 0)
@@ -44,6 +41,10 @@ with sync_playwright() as p:
     page.click("#menu >> text=Contests")
     page.wait_for_selector("h1:has-text('Contests')")
     check("the Contests page lists the contests", page.locator(".ccard").count() == 6 and page.evaluate("location.hash") == "#/contests")
+    check("signed out it is one list", page.locator("#contests-box h2").count() == 0 and page.locator("#contests-box h1").inner_text() == "Contests")
+    page.click("#contests-box .chip:has-text('Team')")
+    check("the Team filter keeps only team contests", page.locator("#contests-box .ccard").count() == 3)
+    page.click("#contests-box .chip:has-text('All')")
     page.click("#menu >> text=Schedule")
     page.wait_for_selector("h1:has-text('Schedule and venue')")
     rows = page.locator(".day > div .time").all_inner_texts()
@@ -70,7 +71,13 @@ with sync_playwright() as p:
         page.click("text=Continue")
 
     # The page changes on the address event, so wait for the new screen before checking it.
+    def contests():
+        page.click(("#menu" if page.locator("#menu").is_visible() else "#tabs") + " >> text=Contests")
+        page.wait_for_selector("#contests-box")
+
     def open_contest(contest):
+        if page.locator(f"[data-contest={contest}]").count() == 0:
+            contests()
         page.click(f"[data-contest={contest}]")
         page.wait_for_selector(".cols")
 
@@ -115,12 +122,15 @@ with sync_playwright() as p:
     page.click("text=Get my Celencia ID")
     check("profile gets an ID", page.inner_text(".pass .code") == "CEL-0007")
     check("the button now shows the ID with the person's initial", page.locator("#tab-participant .idtext").inner_text() == "CEL-0007" and page.locator("#tab-participant .av").inner_text() == "D")
-    page.click("#menu >> text=Contests")
+    check("My pass lists no contests", page.locator("[data-contest]").count() == 0)
+    check("someone in no contest is offered to choose", page.locator(".choose button").inner_text() == "Choose your contests" and page.locator(".todo").count() == 0 and page.locator(".dot").count() == 0)
+    page.click(".choose button")
+    page.wait_for_selector("#contests-box")
+    check("which opens the Contests page, one list while they are in none", page.locator(".ccard").count() == 6 and page.locator("#contests-box h2").count() == 0 and "Anyone can read" not in page.inner_text("main"))
     check("away from the pass it is an outline", page.locator("#tab-participant[aria-current]").count() == 0 and page.locator("#tab-participant.signin").count() == 0)
     page.click("#tab-participant")
     page.wait_for_selector(".pass")
 
-    check("all contests are listed", page.locator("button.contest").count() == page.evaluate("() => CONFIG.segments.length"))
     check("no payment form on the profile", page.locator("[name=trxId]").count() == 0)
 
     page.click("text=Edit profile")
@@ -135,8 +145,8 @@ with sync_playwright() as p:
     open_contest("team")
     check("contest page has details", page.locator("text=Rules").count() == 1)
     page.go_back()
-    page.wait_for_selector(".pass")
-    check("back button returns to the profile", page.locator(".pass").count() == 1)
+    page.wait_for_selector("#contests-box")
+    check("back button returns to the contests", page.locator("#contests-box").count() == 1)
     open_contest("team")
     page.fill("[name=teamName]", "Demo Team")
     page.fill("[name=member1]", "CEL-0005")
@@ -148,9 +158,12 @@ with sync_playwright() as p:
     page.fill("[name=memberId]", "6")
     page.click("text=Send invite")
     check("second teammate can be invited", page.locator("li", has_text="CEL-0006").count() == 1)
+    contests()
+    check("a registered contest moves to Your contests",
+          page.locator("#contests-box h1").inner_text() == "Your contests" and page.locator("#contests-box h2").inner_text() == "Other contests"
+          and page.locator(".cgrid").first.locator("[data-contest]").count() == 1 and page.locator(".ccard").first.get_attribute("data-contest") == "team")
     back()
-    check("registered contest moves to the top",
-          page.locator("button.contest").first.get_attribute("data-contest") == "team")
+    check("a pending payment needs nothing from them", page.locator(".todo").count() == 0 and page.locator(".choose").count() == 0 and page.locator(".dot").count() == 0)
 
     open_contest("cad")
     page.click("button[type=submit]")
@@ -159,11 +172,18 @@ with sync_playwright() as p:
 
     page.click("text=Sign out")
     sign_in("arif.second@example.com")
-    check("invite shows in the list", page.locator("[data-contest=team] .status.invited").count() == 1)
-    open_contest("team")
+    page.wait_for_selector(".pass")
+    check("an invite shows on My pass, with a dot on Contests", "1 team invite" in page.inner_text(".todo") and page.locator("#menu button:has-text('Contests') .dot").count() == 1)
+    contests()
+    check("and on the Contests page", page.locator("[data-contest=team] .status.invited").count() == 1)
+    back()
+    page.click(".todo [data-todo=team]")
+    page.wait_for_selector(".cols")
     page.click("text=Join team")
     check("invite can be accepted", page.locator("text=Team Demo Team").count() == 1)
+    check("and the dot goes", page.locator(".dot").count() == 0)
     back()
+    check("and so does the box", page.locator(".todo").count() == 0)
 
     page.click("#tab-organiser")
     check("unique headcount and money", headline() == ["3", "6", "৳700"])
@@ -260,7 +280,7 @@ with sync_playwright() as p:
     page.click("text=Save answers")
     check("answer can be edited", "Year of study: 3rd" in page.inner_text("#app"))
     page.go_back()
-    page.wait_for_selector(".pass")
+    page.wait_for_selector("#contests-box")
 
     # Organiser fixes a confirmed team, then a profile
     page.set_viewport_size({"width": 1200, "height": 850})
@@ -468,4 +488,75 @@ with sync_playwright() as p:
     page.click("#tab-participant")
     check("pass still shows when another part breaks", page.locator(".pass").count() == 1)
     check("broken part says so", page.locator(".broken").count() > 0)
+
+    # A rejected payment, in fresh demo data, and the shape of My pass on a computer and a phone.
+    errors_before = len(errors)
+    page = browser.new_context(viewport={"width": 1200, "height": 850}).new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(URL)
+    sign_in("lead@example.com")
+    page.fill("[name=name]", "Lead Person")
+    page.fill("[name=phone]", "01855000001")
+    page.fill("[name=university]", "buet")
+    page.click(".choices button:has-text('Bangladesh University of Engineering')")
+    page.fill("[name=studentId]", "2155501")
+    page.select_option("[name=tshirt]", "M")
+    page.click("text=Get my Celencia ID")
+    page.wait_for_selector(".pass")
+    box = lambda sel: page.locator(sel).bounding_box()
+
+    def shape(name):
+        shot(name)
+        wide = page.viewport_size["width"] > 760
+        p, d = box(".pass"), box(".passlower .details")
+        first = page.locator(".passpage > :first-child:not(.pass)")
+        ok = no_sideways_scroll() and abs(p["width"] - d["width"]) < 2 and p["y"] < d["y"]
+        if first.count():
+            n = first.bounding_box()
+            ok = ok and (p["y"] < n["y"] if wide else n["y"] < p["y"])
+        return ok
+
+    check("on a computer the pass is as wide as what is under it, and comes first", shape("new-wide"))
+    check("with no QR yet the ID sits to the right of the name", box(".pass .code")["x"] > box(".pass .who")["x"] + box(".pass .who")["width"] - 1)
+    for w in (900, 761):
+        page.set_viewport_size({"width": w, "height": 800})
+        check(f"and at {w} wide", shape(f"new-{w}"))
+    page.set_viewport_size({"width": 360, "height": 740})
+    check("on a phone what needs doing comes above the pass", shape("new-phone"))
+    page.set_viewport_size({"width": 1200, "height": 850})
+
+    open_contest("team")
+    page.fill("[name=teamName]", "Late Payers")
+    page.fill("[name=member1]", "CEL-0006")
+    page.select_option("[name=method]", "bKash")
+    page.fill("[name=sender]", "01855000001")
+    page.fill("[name=trxId]", "REJECTME01")
+    page.click("button[type=submit]")
+    page.wait_for_selector("text=Team Late Payers")
+    page.click("#tab-organiser")
+    tab("Payments")
+    pay_row("REJECTME01").locator("button:text-is('Reject')").click()
+    page.click("#tab-participant")
+    page.wait_for_selector(".pass")
+    check("the leader is told about a rejected payment", "1 payment rejected" in page.inner_text(".todo") and page.locator("#menu .dot").count() == 1
+          and "needs your attention" in page.get_attribute("#menu button:has-text('Contests')", "aria-label"))
+    shot("rejected-wide")
+    page.set_viewport_size({"width": 360, "height": 740})
+    check("the dot is on the phone's tab too", page.locator("#tabs .dot").is_visible() and no_sideways_scroll())
+    shot("rejected-phone")
+    page.click(".todo [data-todo=team]")
+    page.wait_for_selector("text=Send payment details again")
+    check("tapping it opens the contest, where it can be sent again", "Team Challenge" in page.inner_text("h1.title"))
+    page.click("#tab-participant")
+    page.wait_for_selector(".pass")
+    page.click("text=Sign out")
+    sign_in("arif.second@example.com")
+    page.wait_for_selector(".pass")
+    check("a teammate with an unanswered invite is told about the invite", "1 team invite" in page.inner_text(".todo"))
+    page.click(".todo [data-todo=team]")
+    page.click("text=Join team")
+    page.click("#tab-participant")
+    page.wait_for_selector(".pass")
+    check("but not about the leader's rejected payment", page.locator(".todo").count() == 0 and page.locator(".dot").count() == 0 and page.locator(".choose").count() == 0)
+    check("no script errors on these screens", len(errors) == errors_before)
     browser.close()

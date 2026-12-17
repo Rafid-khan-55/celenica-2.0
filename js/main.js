@@ -87,14 +87,21 @@
     });
   };
   // Live site: fetch this screen's data again, then draw it. (The demo only needs to draw.)
-  var QUICK = { home: 1, contests: 1, schedule: 1, notices: 1 };   // pages that need nothing from the person's account
+  var QUICK = { home: 1, contests: 1, schedule: 1, notices: 1 };   // pages drawn at once from what is already here
   var loadedFor = null;
   app.refresh = function () {
     if (!live) return app.render();
     if (loadedFor === "participant" && session.view === "participant" && QUICK[session.page]) {
       // Show what we have, then quietly fetch the newest notices and contests.
       app.render();
-      app.store.refreshPublic().then(function (changed) { if (changed && !loading) app.render(); }, function () { /* keep what is shown */ });
+      var redraw = function (changed) { if (changed && !loading) app.render(); }, keep = function () { /* keep what is shown */ };
+      app.store.refreshPublic().then(redraw, keep);
+      // The Contests page also shows the person's own entries, so look for a new invite or a checked payment.
+      if (session.page === "contests" && session.me) {
+        var statuses = function () { return JSON.stringify(C.views.myContests(app).map(function (x) { return x.status; })); };
+        var before = statuses();
+        app.store.load("participant").then(function () { redraw(statuses() !== before); }, keep);
+      }
       return;
     }
     var mine = ++loads;

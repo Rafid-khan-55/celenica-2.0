@@ -4,10 +4,15 @@
   C.views = C.views || {};
   var ITEMS = [["home", "#/", "Home"], ["contests", "#/contests", "Contests"], ["schedule", "#/schedule", "Schedule"], ["notices", "#/notices", "Notices"]];
 
-  function menu(app, el, here) {
+  // `waiting`: something in the contests needs the person, so that item gets a dot.
+  function menu(app, el, here, waiting) {
     el.replaceChildren.apply(el, ITEMS.map(function (x) {
       var b = C.ui.button(x[2], function () { app.go(x[1]); });
       if (x[0] === here) b.setAttribute("aria-current", "page");
+      if (x[0] === "contests" && waiting) {
+        b.append(C.ui.h("span", { class: "dot", "aria-hidden": "true" }));
+        b.setAttribute("aria-label", x[2] + ", something needs your attention");
+      }
       return b;
     }));
   }
@@ -68,8 +73,11 @@
     var s = app.session, organising = s.view === "organiser";
     if (s.view === "receive") return;   // that page hides the header and footer
     var here = organising ? null : s.page === "contest" ? "contests" : s.page;
-    menu(app, document.getElementById("menu"), here);
-    menu(app, document.getElementById("tabs"), here);
+    var waiting = false;
+    try { waiting = C.views.todo(app).length > 0; }
+    catch (e) { console.error(e); }   // a missing dot must not take the menu with it
+    menu(app, document.getElementById("menu"), here, waiting);
+    menu(app, document.getElementById("tabs"), here, waiting);
 
     account(app, organising);
     band(app, organising);

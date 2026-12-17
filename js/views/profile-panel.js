@@ -10,7 +10,7 @@
           h("p", { class: "hint" }, "T-shirt size " + u.tshirt + ". Sizes are locked because the shirts are being ordered."))
       : field("tshirt", "T-shirt size", { value: u.tshirt }, app.config.tshirtSizes);
     var done = function () { app.session.editing = false; };
-    return h("section", { class: "sheet" },
+    return h("section", { class: "sheet editprofile" },
       h("h3", null, "Edit profile"),
       app.form([
         field("name", "Full name", { value: u.name }),
@@ -28,7 +28,8 @@
   C.views.profilePanel = function (app, u) {
     var h = C.ui.h;
     if (app.session.editing) return editForm(app, u);
-    return h("section", { class: "sheet" },
+    return h("section", { class: "sheet details" },
+      h("h2", null, "Your details"),
       h("dl", { class: "facts" },
         h("dt", null, "Email"), h("dd", null, u.email),
         h("dt", null, "Mobile"), h("dd", null, C.text.localPhone(u.phone))),
