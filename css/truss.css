@@ -32,6 +32,7 @@
 body.projector .top, body.projector #orgband, body.projector #banner, body.projector footer.foot,
 body.projector .bottom-tabs, body.projector .demo-strip { display: none; }
 body.projector main { max-width: none; padding: 0; }
+html:has(body.projector) { overflow-y: auto; }   /* no idle scrollbar on the projector */
 .tboard { min-height: 100vh; background: var(--ink); color: #fff; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .tboard header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .tboard header > div { min-width: 0; }

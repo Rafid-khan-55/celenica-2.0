@@ -60,7 +60,7 @@
 }
 
 /* A contest ticket (C.ui.ticket), used on My pass under the pass. */
-.ticket { display: grid; grid-template-columns: minmax(0, 1fr) 210px; background: var(--ink); color: #fff; border-radius: 18px; overflow: hidden; }
+.ticket { display: grid; grid-template-columns: minmax(0, 1fr) 288px;   /* 288px as .pass.stub, so the dotted lines meet */ background: var(--ink); color: #fff; border-radius: 18px; overflow: hidden; }
 .ticket .main { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px 32px; min-width: 0; overflow-wrap: anywhere; }
 .ticket h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
 .ticket p { margin: 0; font-size: 14px; color: var(--on-ink-muted); }
@@ -215,6 +215,17 @@ button.ccard:hover { border-color: var(--cobalt); }
 .cols > * { flex: 1 1 380px; }
 .cols > .stack { min-width: 0; }
 .sheet h1.title { font-size: 36px; line-height: 1.15; }
+
+/* A contest page is one column, as wide as My pass: the details, then registration. */
+.contest-page { width: 100%; max-width: 912px; margin: 0 auto; }
+.contest-page .cols { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.contest-page .cols > * { flex: none; }
+.contest-page .registered form { max-width: 440px; }
+@media (min-width: 761px) {
+  .signup form, .signup .paybox { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; align-items: start; }
+  .signup form > .error, .signup form > .paybox, .signup form > button, .signup .paybox > h3, .signup .paybox > p { grid-column: 1 / -1; }
+  .signup form > button { justify-self: start; min-width: 220px; }
+}
 
 /* Schedule */
 .day { flex: 999 1 480px; padding: 8px 24px; }

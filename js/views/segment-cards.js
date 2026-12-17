@@ -65,7 +65,7 @@
   C.views.registrationCard = function (app, seg, r) {
     var h = C.ui.h, me = app.session.me, p = r.payment;
     var isLeader = r.leaderId === me;
-    var card = h("section", { class: "sheet" },
+    var card = h("section", { class: "sheet registered" },
       h("h2", null, "Your registration"),
       r.teamName ? h("h3", null, "Team " + r.teamName) : null,
       r.teamName ? memberList(app, r) : null,
@@ -123,7 +123,7 @@
       return app.store.registerTeam(me, seg.id, { teamName: d.teamName, memberIds: ids, payment: d, info: C.views.infoValues(seg, d) });
     }, "Registered. The organisers will check your payment.");
 
-    return h("section", { class: "sheet" },
+    return h("section", { class: "sheet signup" },
       h("h2", null, "Register"),
       seg.type === "team" ? h("p", { class: "hint" }, "The team leader registers and pays once for the team.") : null,
       body);

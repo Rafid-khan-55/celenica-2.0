@@ -60,6 +60,8 @@ with sync_playwright() as p:
     page.wait_for_selector(".cols")
     check("a contest can be read without signing in", "Solo Challenge" in page.inner_text("h1.title") and "Rules" in page.inner_text("main"))
     check("and asks for sign-in to register", page.locator("button:has-text('Sign in to register')").count() == 1 and page.locator("[name=trxId]").count() == 0)
+    top, low = [page.locator(".contest-page .cols > *").nth(i).bounding_box() for i in (0, 1)]
+    check("the contest details and registration are one above the other, same width", low["y"] >= top["y"] + top["height"] and abs(top["width"] - low["width"]) < 2)
     page.click("button:has-text('Sign in to register')")
     page.wait_for_selector("[name=email]")
     check("the sign-in button opens the sign-in page", page.evaluate("location.hash") == "#/signin")

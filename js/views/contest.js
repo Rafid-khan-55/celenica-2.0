@@ -28,7 +28,7 @@
   C.views.contest = function (app) {
     var h = C.ui.h, safe = C.ui.safe, me = app.session.me;
     var seg = app.store.segment(app.session.contest);
-    var page = h("div", { class: "stack" },
+    var page = h("div", { class: "stack contest-page" },
       h("div", null, C.ui.button("All contests", function () { app.back("#/contests"); }, "quiet small")));
     if (seg.type === "removed") {
       page.append(h("section", { class: "sheet" }, h("p", null, "This contest does not exist.")));
